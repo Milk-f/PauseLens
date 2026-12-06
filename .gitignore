@@ -1,0 +1,26 @@
+# macOS / build artifacts
+.build/
+dist/
+*.app
+
+# Local secrets (never commit)
+*.pem
+*.p12
+*.key
+*.p8
+*.cer
+*.crt
+.env
+.env.*
+config.json
+api_key
+*credentials*
+*secret*
+
+# Logs / diagnostics
+*.log
+diagnose.txt
+
+# macOS
+.DS_Store
+._*
