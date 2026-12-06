@@ -14,8 +14,13 @@ dist/
 .env.*
 config.json
 api_key
-*credentials*
-*secret*
+.credentials*
+*credentials*.yaml
+*credentials*.yml
+*credentials*.json
+*secret*.yaml
+*secret*.yml
+*secret*.json
 
 # Logs / diagnostics
 *.log
