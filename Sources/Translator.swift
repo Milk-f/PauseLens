@@ -165,7 +165,8 @@ final class Translator {
                 }
                 var output = cleaned
                 if truncated {
-                    output += "\n\n（譯文過長，已截斷）"
+                    // 放在最前面，避免被浮層的 6 行上限吃掉。
+                    output = "（譯文過長，已截斷）\n" + output
                 }
                 if input.isWord {
                     Log.shared.write("API ok word=\(input.text) result=\(cleaned) truncated=\(truncated) \(elapsed)ms")
