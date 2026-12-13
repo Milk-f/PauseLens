@@ -11,7 +11,7 @@ private func argumentValue(_ flag: String, in args: [String]) -> String? {
 
 func runTranslateCLI(word raw: String, context: String?) -> Int32 {
     let store = SettingsStore()
-    guard let input = SelectionFilter.validate(raw, maxLatin: store.value.maxWordLength) else {
+    guard let input = SelectionFilter.validate(raw, maxLatin: store.value.maxWordLength, targetPreference: store.value.targetLanguage) else {
         FileHandle.standardError.write(Data("ERROR: 沒有可翻譯的文字：\(raw)\n".utf8))
         return 2
     }
@@ -34,7 +34,7 @@ func runTranslateCLI(word raw: String, context: String?) -> Int32 {
         return 3
     }
     if let output {
-        print("\(input.text) → \(output)")
+        print("\(input.directionLabel)  \(input.text) → \(output)")
         return 0
     }
     print("ERROR: \(failure?.localizedDescription ?? "unknown")")
@@ -53,6 +53,14 @@ func runPreviewCLI(language: String, output: String) -> Int32 {
             direction: "英 → 中",
             source: "It was thoughtful of you to put them to sleep first.",
             result: "你先哄他們入睡，真是細心。",
+            state: .success,
+            kind: .text
+        )
+    } else if language == "ja" {
+        content = CardContent(
+            direction: "日 → 中",
+            source: "ありがとう",
+            result: "謝謝。",
             state: .success,
             kind: .text
         )

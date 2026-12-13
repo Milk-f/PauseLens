@@ -1,6 +1,8 @@
 # macOS 簽名與輔助使用權限
 
-> 這份文件說明為什麼 WordLens 需要本機自簽憑證，以及如何讓 macOS 26/27 的「輔助使用」清單接受它。
+> **一般使用者**：不需要看這份文件。請下載 Release 的 `WordLens-<version>-universal.zip`，右鍵 `install.command` → 打開即可。預編譯版已由發佈者用本機自簽憑證簽名，安裝器會處理 quarantine 與 `/Applications`。
+>
+> 以下說明給**自行建置／開發者**，以及為什麼 macOS 26/27 需要穩定的簽名身分。
 
 ## 為什麼 ad-hoc 不行
 
@@ -52,6 +54,8 @@ ditto dist/WordLens.app /Applications/WordLens.app
 open /Applications/WordLens.app
 ```
 
+或使用 Release 的 `install.command`（會自動簽名/複製/開啟設定）。完整發佈流程見 [RELEASING.md](RELEASING.md)。
+
 ## 授權輔助使用
 
 macOS 26/27 不再彈出舊式「Open System Settings」對話框，流程是：
@@ -85,7 +89,7 @@ tccutil reset Accessibility com.local.wordlens
 
 | 症狀 | 處理 |
 |---|---|
-| 清單沒有「單詞鏡」 | 確認不是 ad-hoc、在 `/Applications`、且已按「要求輔助使用權限」 |
+| 清單沒有「單詞鏡」 | 確認不是 ad-hoc、在 `/Applications`、且已在「設定 › 權限與進階」按「要求權限」 |
 | 勾選後仍無效 | 結束 App 再開；必要時 `tccutil reset` 後重試 |
 | 重建後失效 | 確認新 build 的 `Authority` 與之前相同 |
 | 選單列沒有「譯」 | 由 Bartender／控制中心管理，見 README 疑難排解 |

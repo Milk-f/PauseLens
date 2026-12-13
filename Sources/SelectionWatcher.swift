@@ -54,7 +54,7 @@ final class SelectionWatcher {
             return nil
         }
         guard let raw = selectedText(of: element),
-              let input = SelectionFilter.validate(raw, maxLatin: store.value.maxWordLength) else {
+              let input = SelectionFilter.validate(raw, maxLatin: store.value.maxWordLength, targetPreference: store.value.targetLanguage) else {
             return nil
         }
         return (input, context(for: input, element: element))
@@ -118,22 +118,22 @@ final class SelectionWatcher {
             return
         }
         guard let current = selectedText(of: element), current == expected else { return }
-        guard let input = SelectionFilter.validate(current, maxLatin: settings.maxWordLength) else {
+        guard let input = SelectionFilter.validate(current, maxLatin: settings.maxWordLength, targetPreference: settings.targetLanguage) else {
             Log.shared.write("filter reject len=\(current.count)")
             return
         }
 
         let context = context(for: input, element: element)
         if input.isWord {
-            Log.shared.write("captured kind=word lang=\(input.language.rawValue) word=\(input.text) ctxLen=\(context?.count ?? 0)")
+            Log.shared.write("captured kind=word \(input.sourceCode)->\(input.targetCode) word=\(input.text) ctxLen=\(context?.count ?? 0)")
         } else {
-            Log.shared.write("captured kind=text lang=\(input.language.rawValue) len=\(input.text.count) ctxLen=\(context?.count ?? 0)")
+            Log.shared.write("captured kind=text \(input.sourceCode)->\(input.targetCode) len=\(input.text.count) ctxLen=\(context?.count ?? 0)")
         }
         delegate?.selectionWatcher(self, didCapture: input, context: context)
     }
 
     private func context(for input: SelectionInput, element: AXUIElement) -> String? {
-        guard input.isWord, input.language == .en, store.value.useContext,
+        guard input.isWord, input.sourceCode == "en", input.targetCode == "zh-Hant", store.value.useContext,
               let range = AXFocus.selectedRange(element) else {
             return nil
         }

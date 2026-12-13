@@ -3,8 +3,8 @@
 A small macOS helper that translates **any text selected in any app**. Select text, pause for 2 seconds, and an AI translation card appears in the top-left corner of the screen.
 
 - **Single word** → dictionary-style result (e.g. `格式` / `layout: 佈局`)
-- **Sentence / paragraph** → full translation (e.g. `It was thoughtful of you...` → `你先哄他們入睡，真是細心。`)
-- Chinese→English does not use context; English→Chinese uses the surrounding sentence for single words
+- **Sentence / paragraph** → full translation
+- **Multi-language** → Japanese, Korean, Russian, Thai, French, German, Spanish and more are auto-detected and translated into Traditional Chinese
 - No per-app setting: it works system-wide by default
 
 ![Main window](docs/control-window.png)
@@ -15,35 +15,50 @@ A small macOS helper that translates **any text selected in any app**. Select te
 
 ![Sentence card](docs/overlay-text.png)
 
+![Japanese card](docs/overlay-ja.png)
+
 ## Features
 
 - Works in **any app**: TextEdit, Safari, Chrome, Preview, Notes, Office…
 - Handles words, phrases, sentences and paragraphs (up to 1000 characters)
-- Auto-detects word vs. sentence and uses the right prompt
+- Auto-detects Japanese, Korean, Russian, Thai, French, German, Spanish, etc.
+- Auto word/sentence mode; Chinese↔English words use a dictionary prompt
 - Overlay stays on top without stealing focus; auto-hides
 - Minimal main window; advanced options live in a separate Settings window
-- API key stored in macOS Keychain; model / API URL configurable in Settings
-- Secure text fields are ignored; no keystroke logging, no screenshots
-- 50 pure-function self-tests; no third-party dependencies, no telemetry
+- API key stored in macOS Keychain; model / API URL configurable
+- Output language: Auto / Traditional Chinese / English
+- Secure text fields ignored; no keystroke logging, no screenshots
+- 80 pure-function self-tests; no third-party dependencies, no telemetry
+- Universal binary (Apple Silicon + Intel); prebuilt release with one-click installer
 
 ## Requirements
 
 - macOS 14+ (tested on macOS 27.3)
 - Network access
 - Accessibility permission (one-time; required by macOS)
-- Command Line Tools for building (`swiftc`), Xcode not required
 
-## Build & install
+## Install (end users)
+
+1. Download `WordLens-1.2.0-universal.zip` (or `.dmg`) from [Releases](https://github.com/Milk-f/WordLens/releases/latest).
+2. Unzip, then **right-click `install.command` → Open** (Gatekeeper asks once).
+3. Enter the admin password if asked. The installer copies the app to `/Applications`, removes quarantine, launches WordLens and opens Accessibility settings.
+4. Enable **單詞鏡** under **System Settings › Privacy & Security › Accessibility**.
+
+No `git clone`, no build, no manual certificate creation.
+
+> The app is a **universal binary** signed with the project's local self-signed certificate and the installer removes the quarantine flag. It is **not Developer ID / notarized**; a fully Gatekeeper-clean install requires the Apple Developer Program (US$99/year), see [docs/RELEASING.md](docs/RELEASING.md).
+
+## Build from source (developers)
 
 ```bash
 git clone https://github.com/Milk-f/WordLens.git
 cd WordLens
-./build.sh
+./build.sh          # universal build; requires Command Line Tools
 ditto dist/WordLens.app /Applications/WordLens.app
 open /Applications/WordLens.app
 ```
 
-Writing to `/Applications` requires admin rights. On macOS 26/27 the Accessibility list requires a stable signing identity and an app in `/Applications`; see [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md). `build.sh` uses your local self-signed certificate automatically.
+An ad-hoc signed self-build may not get a stable Accessibility grant on macOS 26/27; see [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md). To create release artifacts, run `./package.sh` (requires the local signing certificate).
 
 ## First run
 
@@ -72,17 +87,17 @@ The key is never written to the config file or logs. Resolution order:
 3. the environment variable named by `apiKeyName` (default `DEEPSEEK_API_KEY`)
 4. `DEEPSEEK_API_KEY` in `~/.dsh/.credentials.yaml` (DeepSeek Harness users)
 
-GUI apps do not inherit shell exports; use `launchctl setenv WORDLENS_API_KEY "sk-..."` or the DSH credentials file if you do not use Keychain. A Keychain key takes precedence; clear it to fall back.
+A Keychain key takes precedence; clear it to fall back.
 
 ## Usage
 
-Select any text in any app and pause. The main window lets you enable/disable, see the AI model/key source, translate the current selection immediately, and open Settings. Settings has three tabs: **一般** (delay, display time, context), **AI 模型** (provider/model/URL/key), **權限與進階** (Accessibility, logs, diagnostics).
+Select any text in any app and pause. The main window lets you enable/disable, see the AI model/key source, translate the current selection immediately, and open Settings. Settings has three tabs: **一般** (delay, display time, output language, context), **AI 模型** (provider/model/URL/key), **權限與進階** (Accessibility, logs, diagnostics).
 
-The menu-bar item “譯” may be hidden by Control Center or Bartender; the Dock icon and main window always work.
+Output language defaults to **Auto**: Chinese→English, everything else→Traditional Chinese. You can force Traditional Chinese or English in Settings.
 
 ## Configuration
 
-`~/Library/Application Support/WordLens/config.json` is created on first launch. Key options: `debounceMs`, `displayMs`, `useContext`, `baseURL`, `model`, `apiKeyName`. Selections over 1000 characters are ignored.
+`~/Library/Application Support/WordLens/config.json` is created on first launch. Key options: `debounceMs`, `displayMs`, `targetLanguage`, `useContext`, `baseURL`, `model`, `apiKeyName`. Selections over 1000 characters are ignored.
 
 ## CLI
 
@@ -90,20 +105,23 @@ The menu-bar item “譯” may be hidden by Control Center or Bartender; the Do
 dist/WordLens.app/Contents/MacOS/WordLens --selftest
 dist/WordLens.app/Contents/MacOS/WordLens --translate "格式"
 dist/WordLens.app/Contents/MacOS/WordLens --translate "This is a sentence."
-dist/WordLens.app/Contents/MacOS/WordLens --translate "layout" --context "The page layout is clean."
-dist/WordLens.app/Contents/MacOS/WordLens --preview text --out dist/preview-text.png
-dist/WordLens.app/Contents/MacOS/WordLens --diagnose
+dist/WordLens.app/Contents/MacOS/WordLens --translate "ありがとう"
+dist/WordLens.app/Contents/MacOS/WordLens --translate "감사합니다"
+dist/WordLens.app/Contents/MacOS/WordLens --translate "спасибо"
+dist/WordLens.app/Contents/MacOS/WordLens --translate "สวัสดี"
+dist/WordLens.app/Contents/MacOS/WordLens --preview ja --out dist/preview-ja.png
 ```
 
 ## Privacy & security
 
 - Accessibility is used to read the selected text in the current app; for single words, the surrounding sentence may be read as context. Only the selected text (and that sentence) is sent to the API you configure.
+- Language detection uses macOS NaturalLanguage **on-device**; no detection service is contacted.
 - Secure text fields (`AXSecureTextField`) are ignored. No keystroke logging, screenshots or input injection.
 - Long text is logged by length only, not content.
 - Selections over 1000 characters are not sent.
 - A key entered in Settings is stored in the macOS Keychain; it is not written to the config file or logs.
 - No server, no account, no telemetry, no auto-update.
-- Logs live in `~/Library/Logs/WordLens/`. Report vulnerabilities via [SECURITY.md](SECURITY.md).
+- The prebuilt app is signed with the project's local self-signed certificate, not notarized; the installer removes quarantine. Report vulnerabilities via [SECURITY.md](SECURITY.md).
 
 ## License
 

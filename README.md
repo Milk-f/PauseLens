@@ -6,7 +6,7 @@
 
 - **單詞**：`格式` → `格式` / `layout: 佈局`（詞典格式）
 - **句子／段落**：`It was thoughtful of you...` → `你先哄他們入睡，真是細心。`
-- 中→英不參考上下文；英→中（單詞）會結合所在句子
+- **多語言**：`ありがとう` → `謝謝`、`감사합니다` → `謝謝`、`спасибо` → `謝謝`、`สวัสดี` → `你好`
 - 不需要選擇「哪個 App」；也不用每句按快捷鍵
 
 ![主視窗](docs/control-window.png)
@@ -17,40 +17,53 @@
 
 ![句子浮層](docs/overlay-text.png)
 
+![日文浮層](docs/overlay-ja.png)
+
 > macOS 沒有跨 App 的選字插件 API，所以 WordLens 是一個獨立的 macOS 小工具：用系統的「輔助使用」權限讀取目前 App 的選取文字，再顯示系統級浮層。
 
 ## 功能
 
 - **任何 App**：TextEdit、Safari、Chrome、Preview、備忘錄、Office⋯⋯只要有選取文字就翻譯
 - **任何選取**：單詞、片語、句子、段落（上限 1000 字）
-- 自動判斷：單詞用詞典格式；句子／段落用整段翻譯 prompt
+- **任何語言**：自動偵測日文、韓文、俄文、泰文、法文、德文、西班牙文等
+- 自動判斷：中英單詞用詞典格式；句子／段落／其他語言用整段翻譯 prompt
 - 浮層固定螢幕左上角、不搶焦點、可自動隱藏
 - 主視窗只留日常操作；進階設定收在獨立「設定」視窗
 - 主視窗／Dock／選單列三種入口
 - API Key 存 macOS Keychain；模型／API URL 可直接在設定改
 - 密碼欄位自動忽略；不記錄鍵盤、不截圖
-- 50 項純函式 self-test；無第三方依賴、無遙測
+- 80 項純函式 self-test；無第三方依賴、無遙測
 
 ## 系統需求
 
 - macOS 14 或以上（主要在 macOS 27.3 測試）
 - 網路連線
 - 輔助使用權限（只需授權一次；這是 macOS 限制，無法用 App 選項繞過）
-- 建置需要 Command Line Tools 的 `swiftc`（不需要 Xcode）
+- 一般使用者不需要安裝 Xcode／Command Line Tools
 
-## 安裝
+## 安裝（一般使用者）
+
+1. 到 [Releases](https://github.com/Milk-f/WordLens/releases/latest) 下載 `WordLens-1.2.0-universal.zip`（或 `.dmg`）。
+2. 解壓後，**右鍵 `install.command` → 打開**（第一次會被 Gatekeeper 攔一次）。
+3. 如系統要求管理員密碼，輸入即可；安裝器會把 App 複製到 `/Applications`、移除 quarantine，並開啟 App 與輔助使用設定。
+4. 在「系統設定 › 私隱與保安 › 輔助使用」勾選「**單詞鏡**」。
+
+不需要 `git clone`、不需要 `build.sh`、不需要自己在「鑰匙圈存取」建立憑證。
+
+> 這個版本是 **universal binary**（Apple Silicon + Intel），已用專案的本機自簽憑證簽名，並由安裝器移除 quarantine。它**沒有 Apple Developer ID／notarization**；要完全沒有 Gatekeeper 警告，必須有 Apple Developer Program（US$99/年），見 [docs/RELEASING.md](docs/RELEASING.md)。
+
+## 從原始碼建置（開發者）
 
 ```bash
 git clone https://github.com/Milk-f/WordLens.git
 cd WordLens
-./build.sh
+./build.sh          # universal binary，需 Command Line Tools
 ditto dist/WordLens.app /Applications/WordLens.app
 open /Applications/WordLens.app
 ```
 
-> `/Applications` 需要管理員權限；沒有權限時可用 Finder 把 `dist/WordLens.app` 拖進去，或裝在 `~/Applications`（但 macOS 26/27 的輔助使用清單較難接受）。
-
-> **重要**：macOS 26/27 的輔助使用清單偏好 `/Applications` 內的 `.app`，且需要穩定的簽名身分。若只用 ad-hoc 簽名，App 可能不會出現在清單。請先看 [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md) 建立本機自簽憑證，`build.sh` 會自動使用它。
+- 自建 ad-hoc 簽名的 App 在 macOS 26/27 可能無法取得穩定的輔助使用授權；請先看 [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md) 使用本機自簽憑證。
+- 發佈 packaging：`./package.sh`（需要本機簽名憑證），產出 zip／dmg。
 
 ## 首次設定
 
@@ -112,7 +125,7 @@ open /Applications/WordLens.app
 
 | Tab | 內容 |
 |---|---|
-| **一般** | 觸發延遲、顯示時間、英翻中上下文（單詞模式） |
+| **一般** | 觸發延遲、顯示時間、輸出語言（自動／繁中／English）、英翻中上下文（單詞模式） |
 | **AI 模型** | 供應商、模型、API URL、API Key、測試連線 |
 | **權限與進階** | 輔助使用狀態、要求權限、日誌、診斷、版本 |
 
@@ -128,6 +141,7 @@ open /Applications/WordLens.app
 | `debounceMs` | `3000` | 選取停止後多久觸發（1000–10000） |
 | `displayMs` | `10000` | 浮層顯示時間（3000–60000） |
 | `pollMs` | `400` | 輪詢選取的間隔（200–2000） |
+| `targetLanguage` | `"auto"` | 輸出語言：`auto`（中文→英；其他→繁中）、`zh-Hant`、`en` |
 | `useContext` | `true` | 英翻中「單詞」是否把所在句子送給 API |
 | `contextChars` | `320` | 上下文最多字元數 |
 | `maxWordLength` | `32` | 英文單詞最大長度（判斷詞典模式用） |
@@ -140,15 +154,21 @@ open /Applications/WordLens.app
 
 > 選取上限 1000 字（內建，避免費用與隱私風險）；超過不會送出。
 
+> 若來源語言與你選的輸出語言相同（例如中文→繁體中文），會自動改用另一語言（中↔英），避免原地翻譯。
+
 ## 命令列
 
 ```bash
-# 純函式測試（50 項）
+# 純函式測試（80 項）
 dist/WordLens.app/Contents/MacOS/WordLens --selftest
 
 # 直接翻譯（會呼叫 API）
 dist/WordLens.app/Contents/MacOS/WordLens --translate "格式"
 dist/WordLens.app/Contents/MacOS/WordLens --translate "This is a sentence."
+dist/WordLens.app/Contents/MacOS/WordLens --translate "ありがとう"
+dist/WordLens.app/Contents/MacOS/WordLens --translate "감사합니다"
+dist/WordLens.app/Contents/MacOS/WordLens --translate "спасибо"
+dist/WordLens.app/Contents/MacOS/WordLens --translate "สวัสดี"
 dist/WordLens.app/Contents/MacOS/WordLens --translate "layout" \
   --context "The page layout is clean."
 
@@ -162,6 +182,7 @@ dist/WordLens.app/Contents/MacOS/WordLens --diagnose
 ## 隱私與安全
 
 - WordLens 需要「輔助使用」權限：讀取目前 App 的選取文字；單詞模式另讀取所在句子作語境。**只有選中的文字（及單詞模式的句子）**會送到你設定的 API。
+- 語言偵測使用 macOS 內建的 NaturalLanguage，在**本機**完成，不會把文字送去偵測服務。
 - 密碼欄位（`AXSecureTextField`）會自動忽略；不記錄鍵盤、不截圖、不控制其他 App。
 - 長文字只記長度，不把全文寫入日誌。
 - 選取上限 1000 字。
@@ -177,6 +198,7 @@ WordLens/
     main.swift             參數與程式入口
     AppDelegate.swift      選單列、流程組裝
     MainWindow.swift       簡潔主視窗
+    LanguageDetector.swift 語言偵測與語言名稱
     SettingsWindow.swift   一般／AI／權限設定
     SelectionWatcher.swift 全 App 選取監控與 debounce
     SelectionFilter.swift  單詞／句子判定
@@ -187,6 +209,7 @@ WordLens/
     KeychainKey.swift      Keychain 金鑰
     Credentials.swift      金鑰解析
     Providers.swift        供應商預設
+    Providers.swift        供應商預設
     WindowActions.swift    視窗 callback
     UIComponents.swift     共用 UI 小工具
     Diagnostics.swift      診斷報告
@@ -195,7 +218,9 @@ WordLens/
   Resources/Info.plist
   Resources/AppIcon.icns
   docs/
-  build.sh
+  build.sh                universal build
+  package.sh              release zip／dmg
+  install.command         使用者一鍵安裝
 ```
 
 - 只用 Command Line Tools 的 `swiftc`，不需要 Xcode。
@@ -206,7 +231,9 @@ WordLens/
 
 | 症狀 | 處理 |
 |---|---|
+| 安裝後第一次打不開 | 右鍵 `install.command` → 打開（Gatekeeper）；或右鍵 App → 打開 |
 | 選字後完全沒反應 | 主視窗看權限是否已授權；看 `~/Library/Logs/WordLens/wordlens.log` |
+| 日文／韓文／俄文／泰文 | 1.2.0 起會自動偵測並翻成繁中；若仍無反應，回報 App 名稱與選取文字 |
 | 某個 App 選字沒反應 | 該 App 可能不提供 AX 選取文字（部分 Electron／遠端桌面）；不會用 Cmd+C 模擬，避免碰到密碼 |
 | 密碼欄位 | 已自動忽略；不會翻譯 |
 | 選取超過 1000 字 | 不會送出；請縮短選取 |
@@ -223,6 +250,6 @@ WordLens/
 
 ## English
 
-WordLens shows an AI translation card in the top-left corner after you select **any text in any macOS app** and pause for 2 seconds. Single words use a dictionary-style result; sentences and paragraphs are translated as a whole. It is a desktop/menu-bar app because macOS apps have no shared plugin API for this.
+WordLens shows an AI translation card in the top-left corner after you select **any text in any macOS app** and pause for 2 seconds. It auto-detects Japanese, Korean, Russian, Thai, French, German, Spanish and more. Single Chinese/English words use a dictionary-style result; sentences, paragraphs and other languages are translated as a whole. Prebuilt universal zip/dmg with a one-click `install.command` are available on the Releases page.
 
 See [README.en.md](README.en.md) for the English quick start.

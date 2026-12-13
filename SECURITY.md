@@ -19,6 +19,7 @@ WordLens 是一個本機 macOS App，沒有伺服器、沒有帳號系統、沒�
 ### 權限
 
 - 需要「輔助使用」（Accessibility）權限，用途**只有**讀取目前 App 的選取文字（`AXSelectedText` 或選取範圍 + 文字內容）；單詞模式另讀取所在句子作語境。**只有選中的文字（及單詞模式的句子）**會傳送，句子可關閉。
+- 語言偵測使用 macOS 內建的 **NaturalLanguage**，在本機完成，不會送到任何服務。
 - 密碼欄位／安全輸入欄位（`AXSecureTextField`）會自動忽略；本 App 自己的視窗也排除。
 - 選取上限 1000 字；超過不送出。
 - 不會記錄鍵盤輸入、不會截圖、不會模擬滑鼠/鍵盤、不會控制其他 App。
@@ -51,9 +52,10 @@ WordLens 是一個本機 macOS App，沒有伺服器、沒有帳號系統、沒�
 
 ### 簽名與供應鏈
 
-- 無第三方套件依賴，只使用 Apple 的 AppKit / Foundation / ApplicationServices。
+- 無第三方套件依賴，只使用 Apple 的 AppKit / Foundation / ApplicationServices / NaturalLanguage。
 - 專案使用本機自簽憑證簽名（ad-hoc 在 macOS 26/27 無法取得輔助使用）；憑證私鑰不會進入儲存庫。
-- App 未經 Apple 公證（notarization），只適合自行建置/本機使用。
+- Release 的 prebuilt App 已由發佈者用同一張本機自簽憑證簽名；使用者不需要建立憑證。App **未經 Developer ID／Apple 公證**，安裝器會移除 quarantine；完整 Gatekeeper 放行需要 Apple Developer Program（見 `docs/RELEASING.md`）。
+- 安裝器是專案內的開源 shell script；不從網路下載額外內容，不安裝系统服務。
 
 ## 給貢獻者
 

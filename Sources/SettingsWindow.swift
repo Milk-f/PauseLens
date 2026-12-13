@@ -18,6 +18,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private let delayPopup = NSPopUpButton(frame: .zero, pullsDown: false)
     private let displayPopup = NSPopUpButton(frame: .zero, pullsDown: false)
     private let contextCheckbox = NSButton(checkboxWithTitle: "英翻中時，單詞會結合所在句子", target: nil, action: nil)
+    private let targetPopup = NSPopUpButton(frame: .zero, pullsDown: false)
 
     // AI
     private let providerPopup = NSPopUpButton(frame: .zero, pullsDown: false)
@@ -91,6 +92,11 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         delayPopup.selectItem(withTag: settings.debounceMs)
         displayPopup.selectItem(withTag: settings.displayMs)
         contextCheckbox.state = settings.useContext ? .on : .off
+        switch settings.targetLanguage {
+        case "zh-Hant": targetPopup.selectItem(at: 1)
+        case "en": targetPopup.selectItem(at: 2)
+        default: targetPopup.selectItem(at: 0)
+        }
 
         let source = Credentials.source(named: settings.apiKeyName)
         keySourceLabel.stringValue = "金鑰來源：\(source.label(for: settings.apiKeyName))"
@@ -169,6 +175,12 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         contextCheckbox.target = self
         contextCheckbox.action = #selector(contextChanged)
 
+        targetPopup.target = self
+        targetPopup.action = #selector(targetChanged)
+        targetPopup.addItem(withTitle: "自動（中文→英；其他→繁中）")
+        targetPopup.addItem(withTitle: "繁體中文")
+        targetPopup.addItem(withTitle: "English")
+
         let behaviorRow = UIComponents.row([
             UIComponents.fieldLabel("觸發延遲", width: 64), delayPopup,
             UIComponents.fieldLabel("顯示時間", width: 64), displayPopup
@@ -183,6 +195,9 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 
         generalPane.addArrangedSubview(section("翻譯行為"))
         generalPane.addArrangedSubview(behaviorRow)
+        generalPane.addArrangedSubview(UIComponents.row([
+            UIComponents.fieldLabel("輸出語言", width: 64), targetPopup
+        ], spacing: 8))
         generalPane.addArrangedSubview(contextCheckbox)
         generalPane.addArrangedSubview(note)
     }
@@ -272,7 +287,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         let openSettings = UIComponents.button("開啟系統設定", target: self, action: #selector(openAccessibilitySettings))
         let logs = UIComponents.link("開啟日誌", target: self, action: #selector(openLogs))
         let diagnostics = UIComponents.link("執行診斷", target: self, action: #selector(runDiagnostics))
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.1.0"
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.2.0"
         versionLabel.stringValue = "WordLens \(version) · MIT License"
         versionLabel.font = .systemFont(ofSize: 11)
         versionLabel.textColor = .secondaryLabelColor
@@ -326,6 +341,18 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 
     @objc private func contextChanged() {
         store.update { $0.useContext = contextCheckbox.state == .on }
+        refresh()
+    }
+
+    @objc private func targetChanged() {
+        let value: String
+        switch targetPopup.indexOfSelectedItem {
+        case 1: value = "zh-Hant"
+        case 2: value = "en"
+        default: value = "auto"
+        }
+        store.update { $0.targetLanguage = value }
+        actions?.settingsChanged()
         refresh()
     }
 
@@ -395,7 +422,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         testButton.isEnabled = false
         setAIStatus("測試中…", error: false)
         let translator = Translator(store: store)
-        let input = SelectionInput(text: "hello", language: .en, kind: .word)
+        let input = SelectionInput(text: "hello", sourceCode: "en", targetCode: "zh-Hant", kind: .word)
         translator.translate(input: input, context: nil) { [weak self] result in
             DispatchQueue.main.async {
                 guard let self else { return }

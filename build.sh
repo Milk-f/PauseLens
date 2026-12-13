@@ -5,18 +5,44 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 BUILD="$ROOT/.build"
 APP="$ROOT/dist/WordLens.app"
 CACHE="$BUILD/module-cache"
-ARCH="$(uname -m)"
-TARGET="${WORDLENS_TARGET:-${ARCH}-apple-macosx14.0}"
+
+# Universal binary by default; override with WORDLENS_ARCHS="arm64" for a quick native build.
+ARCHS="${WORDLENS_ARCHS:-arm64 x86_64}"
+if [[ -n "${WORDLENS_TARGET:-}" ]]; then
+  ARCHS=""
+fi
 
 mkdir -p "$BUILD" "$CACHE" "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
-echo "==> Compiling"
-swiftc -O -wmo \
-  -target "$TARGET" \
-  -module-cache-path "$CACHE" \
-  -framework AppKit \
-  "$ROOT"/Sources/*.swift \
-  -o "$BUILD/WordLens"
+echo "==> Compiling (${WORDLENS_TARGET:-$ARCHS})"
+BINARIES=()
+if [[ -n "${WORDLENS_TARGET:-}" ]]; then
+  OUT="$BUILD/WordLens-single"
+  swiftc -O -wmo \
+    -target "$WORDLENS_TARGET" \
+    -module-cache-path "$CACHE" \
+    -framework AppKit \
+    "$ROOT"/Sources/*.swift \
+    -o "$OUT"
+  BINARIES+=("$OUT")
+else
+  for ARCH in $ARCHS; do
+    OUT="$BUILD/WordLens-$ARCH"
+    swiftc -O -wmo \
+      -target "${ARCH}-apple-macosx14.0" \
+      -module-cache-path "$CACHE" \
+      -framework AppKit \
+      "$ROOT"/Sources/*.swift \
+      -o "$OUT"
+    BINARIES+=("$OUT")
+  done
+fi
+
+if [[ ${#BINARIES[@]} -gt 1 ]]; then
+  lipo -create "${BINARIES[@]}" -output "$BUILD/WordLens"
+else
+  cp "${BINARIES[0]}" "$BUILD/WordLens"
+fi
 
 echo "==> Assembling bundle"
 cp "$BUILD/WordLens" "$APP/Contents/MacOS/WordLens"
@@ -35,6 +61,7 @@ else
 fi
 codesign --verify --deep --strict "$APP"
 echo "    signed with: $SIGNED_WITH"
+echo "    archs: $(lipo -archs "$APP/Contents/MacOS/WordLens")"
 
 echo "==> Linting Info.plist"
 plutil -lint "$APP/Contents/Info.plist"

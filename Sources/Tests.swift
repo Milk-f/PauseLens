@@ -17,30 +17,71 @@ func runSelfTest() -> Int32 {
     _ = NSApplication.shared
     NSApplication.shared.setActivationPolicy(.prohibited)
 
-    // 單詞／句子判定
-    check("layout is en word", SelectionFilter.validate("layout")?.kind == .word)
-    check("layout language", SelectionFilter.validate("layout")?.language == .en)
-    check("well-being is word", SelectionFilter.validate("well-being")?.text == "well-being")
-    check("don't is word", SelectionFilter.validate("don't")?.text == "don't")
-    check("café is word", SelectionFilter.validate("café")?.text == "café")
-    check("trailing comma trimmed", SelectionFilter.validate("layout,")?.text == "layout")
-    check("quoted zh trimmed", SelectionFilter.validate("\"格式\"")?.text == "格式")
-    check("zh period trimmed", SelectionFilter.validate("格式。")?.text == "格式")
-    check("sentence accepted as text", SelectionFilter.validate("This is a sentence.")?.kind == .text)
-    check("zh phrase accepted as text", SelectionFilter.validate("我選擇的文字")?.kind == .text)
-    check("zh compound is word", SelectionFilter.validate("應用程式")?.language == .zh)
-    check("digits rejected", SelectionFilter.validate("123") == nil)
-    check("url rejected", SelectionFilter.validate("http://example.com") == nil)
-    check("mixed becomes text", SelectionFilter.validate("layout 格式")?.kind == .text)
-    check("empty rejected", SelectionFilter.validate("   ") == nil)
-    check("acronym accepted", SelectionFilter.validate("AI")?.language == .en)
-    check("single letter accepted", SelectionFilter.validate("a")?.kind == .word)
-    check("long text rejected", SelectionFilter.validate(String(repeating: "a", count: 1001)) == nil)
+    // 語言偵測
+    check("detect ja", LanguageDetector.detect("ありがとう").code == "ja")
+    check("detect ko", LanguageDetector.detect("감사합니다").code == "ko")
+    check("detect ru", LanguageDetector.detect("спасибо").code == "ru")
+    check("detect th", LanguageDetector.detect("สวัสดี").code == "th")
+    check("detect ja kanji", LanguageDetector.detect("翻訳").code == "ja")
+    check("detect zh", LanguageDetector.detect("格式").code.hasPrefix("zh"))
+    check("detect en", LanguageDetector.detect("layout").code == "en")
 
-    // 先導判斷
+    // 候選判斷：任何文字字母都算
+    check("candidate ja", SelectionFilter.looksLikeCandidate("ありがとう"))
+    check("candidate ko", SelectionFilter.looksLikeCandidate("감사합니다"))
+    check("candidate ru", SelectionFilter.looksLikeCandidate("спасибо"))
+    check("candidate th", SelectionFilter.looksLikeCandidate("สวัสดี"))
     check("candidate word", SelectionFilter.looksLikeCandidate("layout"))
     check("candidate sentence", SelectionFilter.looksLikeCandidate("This is a sentence."))
     check("candidate digits", !SelectionFilter.looksLikeCandidate("123"))
+
+    // 中英單詞模式
+    check("layout word", SelectionFilter.validate("layout")?.kind == .word)
+    check("layout source", SelectionFilter.validate("layout")?.sourceCode == "en")
+    check("layout target", SelectionFilter.validate("layout")?.targetCode == "zh-Hant")
+    check("well-being word", SelectionFilter.validate("well-being")?.text == "well-being")
+    check("don't word", SelectionFilter.validate("don't")?.text == "don't")
+    check("café word", SelectionFilter.validate("café")?.text == "café")
+    check("trailing comma trimmed", SelectionFilter.validate("layout,")?.text == "layout")
+    check("quoted zh trimmed", SelectionFilter.validate("\"格式\"")?.text == "格式")
+    check("zh word", SelectionFilter.validate("格式")?.kind == .word)
+    check("zh source", SelectionFilter.validate("格式")?.sourceCode.hasPrefix("zh") == true)
+    check("zh target", SelectionFilter.validate("格式")?.targetCode == "en")
+    check("zh compound word", SelectionFilter.validate("應用程式")?.kind == .word)
+
+    // 非中英文字 → text mode，目標繁中
+    let ja = SelectionFilter.validate("ありがとう")
+    check("ja is text", ja?.kind == .text)
+    check("ja source", ja?.sourceCode == "ja")
+    check("ja target zh", ja?.targetCode == "zh-Hant")
+    check("ja direction", ja?.directionLabel == "日 → 中")
+    let ko = SelectionFilter.validate("감사합니다")
+    check("ko source", ko?.sourceCode == "ko")
+    check("ko target zh", ko?.targetCode == "zh-Hant")
+    let ru = SelectionFilter.validate("спасибо")
+    check("ru source", ru?.sourceCode == "ru")
+    check("ru target zh", ru?.targetCode == "zh-Hant")
+    let th = SelectionFilter.validate("สวัสดี")
+    check("th source", th?.sourceCode == "th")
+    check("th target zh", th?.targetCode == "zh-Hant")
+    let kanaKanji = SelectionFilter.validate("翻訳")
+    check("ja kanji is text", kanaKanji?.kind == .text)
+    check("ja kanji source", kanaKanji?.sourceCode == "ja")
+
+    // 句子 / 拒絕
+    check("sentence text", SelectionFilter.validate("This is a sentence.")?.kind == .text)
+    check("zh phrase text", SelectionFilter.validate("我選擇的文字")?.kind == .text)
+    check("digits rejected", SelectionFilter.validate("123") == nil)
+    check("url rejected", SelectionFilter.validate("http://example.com") == nil)
+    check("empty rejected", SelectionFilter.validate("   ") == nil)
+    check("long text rejected", SelectionFilter.validate(String(repeating: "a", count: 1001)) == nil)
+
+    // 目標語言偏好
+    check("pref en for ja", SelectionFilter.validate("ありがとう", targetPreference: "en")?.targetCode == "en")
+    check("pref zh for ja", SelectionFilter.validate("ありがとう", targetPreference: "zh-Hant")?.targetCode == "zh-Hant")
+    check("auto zh to en", LanguageCatalog.target(for: "zh-Hant", preference: "auto") == "en")
+    check("auto en to zh", LanguageCatalog.target(for: "en", preference: "auto") == "zh-Hant")
+    check("auto ja to zh", LanguageCatalog.target(for: "ja", preference: "auto") == "zh-Hant")
 
     // 句子抽取（單詞模式用）
     let paragraph = "The page layout is clean. Next sentence here!" as NSString
@@ -55,23 +96,21 @@ func runSelfTest() -> Int32 {
     let limited = ContextExtractor.sentence(in: longText, around: longRange, maxChars: 50)
     check("context limited length", (limited?.count ?? 999) <= 50)
 
-    // 提示詞：單詞
-    let zhWord = SelectionInput(text: "格式", language: .zh, kind: .word)
-    let enWord = SelectionInput(text: "layout", language: .en, kind: .word)
+    // 提示詞
+    let zhWord = SelectionInput(text: "格式", sourceCode: "zh-Hant", targetCode: "en", kind: .word)
+    let enWord = SelectionInput(text: "layout", sourceCode: "en", targetCode: "zh-Hant", kind: .word)
     let zhMessages = Translator.messages(for: zhWord, context: "這段不應被使用")
     check("zh user message", zhMessages[1]["content"] == "詞語：格式")
     check("zh system prompt has no context placeholder", zhMessages[0]["content"]?.contains("句子") == false)
     let enMessages = Translator.messages(for: enWord, context: "The page layout is clean.")
     check("en user message", enMessages[1]["content"] == "單詞：layout\n句子：The page layout is clean.")
 
-    // 提示詞：句子
-    let enText = SelectionInput(text: "This is a sentence.", language: .en, kind: .text)
-    let zhText = SelectionInput(text: "這是一句話。", language: .zh, kind: .text)
-    let enTextMessages = Translator.messages(for: enText, context: nil)
-    check("text en prompt", enTextMessages[0]["content"]?.contains("繁體中文") == true)
-    check("text en user", enTextMessages[1]["content"]?.hasPrefix("文字：") == true)
-    let zhTextMessages = Translator.messages(for: zhText, context: nil)
-    check("text zh prompt", zhTextMessages[0]["content"]?.contains("英文") == true)
+    let jaText = SelectionInput(text: "ありがとう", sourceCode: "ja", targetCode: "zh-Hant", kind: .text)
+    let jaMessages = Translator.messages(for: jaText, context: nil)
+    check("ja text prompt source", jaMessages[0]["content"]?.contains("日文") == true)
+    check("ja text prompt target", jaMessages[0]["content"]?.contains("中文") == true)
+    check("ja text prompt injection guard", jaMessages[0]["content"]?.contains("待翻譯資料") == true)
+    check("ja text user", jaMessages[1]["content"]?.hasPrefix("文字：") == true)
 
     // 回應清理
     check("sanitize quotes", Translator.sanitize("\"格式\"", for: enWord) == "格式")
@@ -80,7 +119,7 @@ func runSelfTest() -> Int32 {
     check("sanitize duplicate source", Translator.sanitize("layout: 格式", for: enWord) == "格式")
     check("sanitize empty", Translator.sanitize("   ", for: enWord) == nil)
     check("sanitize keeps dictionary format", Translator.sanitize("layout: 佈局", for: zhWord)?.contains("layout") == true)
-    check("sanitize text keeps paragraphs", Translator.sanitize("Hello.\n\nWorld.", for: enText)?.contains("\n") == true)
+    check("sanitize text keeps paragraphs", Translator.sanitize("Hello.\n\nWorld.", for: jaText)?.contains("\n") == true)
     check("traditional conversion", Translator.traditionalize("字体").contains("體"))
 
     // 設定夾制
@@ -89,11 +128,13 @@ func runSelfTest() -> Int32 {
     settings.displayMs = 999_999
     settings.pollMs = 10
     settings.maxWidth = 5000
+    settings.targetLanguage = "bogus"
     settings.clamp()
     check("clamp debounce", settings.debounceMs == 1000)
     check("clamp display", settings.displayMs == 60000)
     check("clamp poll", settings.pollMs == 200)
     check("clamp width", settings.maxWidth == 900)
+    check("clamp target language", settings.targetLanguage == "auto")
 
     // 憑證解析
     let yaml = "refs:\n  DEEPSEEK_API_KEY: sk-test123\n  GLM_API_KEY: 'abc'\n"
@@ -110,9 +151,9 @@ func runSelfTest() -> Int32 {
 
     let textCard = CardView(maxWidth: 560)
     textCard.configure(CardContent(
-        direction: "英 → 中",
-        source: "It was thoughtful of you to put them to sleep first.",
-        result: "你先讓它們睡著，真是設想周到。",
+        direction: "日 → 中",
+        source: "ありがとう",
+        result: "謝謝。",
         state: .success,
         kind: .text
     ))

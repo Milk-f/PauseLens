@@ -6,6 +6,7 @@ struct AppSettings: Codable {
     var displayMs: Int = 10000
     var pollMs: Int = 400
     var useContext: Bool = true
+    var targetLanguage: String = "auto"   // "auto" | "zh-Hant" | "en"
     var contextChars: Int = 320
     var maxWordLength: Int = 32
     var convertToTraditional: Bool = true
@@ -18,7 +19,7 @@ struct AppSettings: Codable {
     init() {}
 
     enum CodingKeys: String, CodingKey {
-        case enabled, debounceMs, displayMs, pollMs, useContext, contextChars
+        case enabled, debounceMs, displayMs, pollMs, useContext, contextChars, targetLanguage
         case maxWordLength, convertToTraditional, margin, maxWidth, baseURL, model, apiKeyName
     }
 
@@ -30,6 +31,7 @@ struct AppSettings: Codable {
         displayMs = try c.decodeIfPresent(Int.self, forKey: .displayMs) ?? d.displayMs
         pollMs = try c.decodeIfPresent(Int.self, forKey: .pollMs) ?? d.pollMs
         useContext = try c.decodeIfPresent(Bool.self, forKey: .useContext) ?? d.useContext
+        targetLanguage = try c.decodeIfPresent(String.self, forKey: .targetLanguage) ?? d.targetLanguage
         contextChars = try c.decodeIfPresent(Int.self, forKey: .contextChars) ?? d.contextChars
         maxWordLength = try c.decodeIfPresent(Int.self, forKey: .maxWordLength) ?? d.maxWordLength
         convertToTraditional = try c.decodeIfPresent(Bool.self, forKey: .convertToTraditional) ?? d.convertToTraditional
@@ -48,6 +50,7 @@ struct AppSettings: Codable {
         maxWordLength = min(max(maxWordLength, 8), 64)
         margin = min(max(margin, 0), 200)
         maxWidth = min(max(maxWidth, 240), 900)
+        if !["auto", "zh-Hant", "en"].contains(targetLanguage) { targetLanguage = "auto" }
         if baseURL.isEmpty { baseURL = "https://api.deepseek.com" }
         while baseURL.hasSuffix("/") { baseURL.removeLast() }
         if model.isEmpty { model = "deepseek-chat" }
@@ -89,7 +92,7 @@ struct AppSettings: Codable {
     func debugSummary() -> String {
         """
         enabled=\(enabled) debounceMs=\(debounceMs) displayMs=\(displayMs) pollMs=\(pollMs)
-        useContext=\(useContext) contextChars=\(contextChars) maxWordLength=\(maxWordLength)
+        useContext=\(useContext) targetLanguage=\(targetLanguage) contextChars=\(contextChars) maxWordLength=\(maxWordLength)
         convertToTraditional=\(convertToTraditional) margin=\(margin) maxWidth=\(maxWidth)
         baseURL=\(baseURL) model=\(model) apiKeyName=\(apiKeyName)
         """

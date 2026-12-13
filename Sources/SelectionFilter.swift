@@ -1,14 +1,5 @@
 import Foundation
 
-enum WordLanguage: String {
-    case zh
-    case en
-
-    var displayName: String { self == .zh ? "中" : "英" }
-    var otherDisplayName: String { self == .zh ? "英" : "中" }
-    var directionLabel: String { "\(displayName) → \(otherDisplayName)" }
-}
-
 enum SelectionKind: String {
     case word
     case text
@@ -16,14 +7,19 @@ enum SelectionKind: String {
 
 struct SelectionInput: Equatable {
     let text: String
-    let language: WordLanguage
+    let sourceCode: String
+    let targetCode: String
     let kind: SelectionKind
 
-    var directionLabel: String { language.directionLabel }
     var isWord: Bool { kind == .word }
+    var sourceName: String { LanguageCatalog.fullName(for: sourceCode) }
+    var targetName: String { LanguageCatalog.fullName(for: targetCode) }
+    var directionLabel: String {
+        "\(LanguageCatalog.shortName(for: sourceCode)) → \(LanguageCatalog.shortName(for: targetCode))"
+    }
 }
 
-/// 把任意選取文字正規化；不再限制單詞。句子、段落都會回傳 `.text`。
+/// 把任意選取文字正規化，並自動偵測來源語言。單詞只有在中↔英時用詞典模式。
 enum SelectionFilter {
     static let maxTextLength = 1000
     static let maxWordLengthDefault = 32
@@ -34,7 +30,9 @@ enum SelectionFilter {
     static let particles: Set<Character> = ["的", "了", "嗎", "呢", "吧", "啊"]
     static let zhMaxLength = 6
 
-    static func validate(_ raw: String, maxLatin: Int = maxWordLengthDefault) -> SelectionInput? {
+    static func validate(_ raw: String,
+                         maxLatin: Int = maxWordLengthDefault,
+                         targetPreference: String = "auto") -> SelectionInput? {
         var s = raw
             .replacingOccurrences(of: "\r\n", with: "\n")
             .replacingOccurrences(of: "\r", with: "\n")
@@ -42,27 +40,10 @@ enum SelectionFilter {
         guard !s.isEmpty else { return nil }
         guard s.count <= maxTextLength else { return nil }
         guard !isURLOrEmail(s) else { return nil }
+        guard containsLetter(s) else { return nil }
 
-        var hanCount = 0
-        var latinCount = 0
-        for ch in s {
-            if let scalar = ch.unicodeScalars.first, isHan(scalar) {
-                hanCount += 1
-            } else if isLatinCharacter(ch),
-                      ch.unicodeScalars.contains(where: { CharacterSet.letters.contains($0) }) {
-                latinCount += 1
-            }
-        }
-        guard hanCount > 0 || latinCount > 0 else { return nil }
-
-        let language: WordLanguage
-        if hanCount > 0 && latinCount == 0 {
-            language = .zh
-        } else if latinCount > 0 && hanCount == 0 {
-            language = .en
-        } else {
-            language = hanCount >= latinCount ? .zh : .en
-        }
+        let source = LanguageDetector.detect(s).code
+        let target = LanguageCatalog.target(for: source, preference: targetPreference)
 
         let token = s
             .trimmingCharacters(in: edgeTrimSet)
@@ -70,40 +51,31 @@ enum SelectionFilter {
         let noWhitespace = token.rangeOfCharacter(from: .whitespacesAndNewlines) == nil
         let noSentencePunctuation = token.rangeOfCharacter(from: sentencePunctuation) == nil
 
-        if !token.isEmpty, noWhitespace, noSentencePunctuation {
-            if isHanOnly(token), token.count <= zhMaxLength {
+        if noWhitespace, noSentencePunctuation, !token.isEmpty {
+            if source == "en", target == "zh-Hant", isLatinOnly(token), token.count <= maxLatin,
+               token.unicodeScalars.contains(where: { CharacterSet.letters.contains($0) }) {
+                return SelectionInput(text: token, sourceCode: source, targetCode: target, kind: .word)
+            }
+            if LanguageCatalog.isChinese(source), target == "en", isHanOnly(token), token.count <= zhMaxLength {
                 let chars = Array(token)
                 if chars.count <= 2 || !chars.contains(where: { particles.contains($0) }) {
-                    return SelectionInput(text: token, language: .zh, kind: .word)
+                    return SelectionInput(text: token, sourceCode: source, targetCode: target, kind: .word)
                 }
-            }
-            if isLatinOnly(token), token.count <= maxLatin,
-               token.unicodeScalars.contains(where: { CharacterSet.letters.contains($0) }) {
-                return SelectionInput(text: token, language: .en, kind: .word)
             }
         }
 
-        return SelectionInput(text: s, language: language, kind: .text)
+        return SelectionInput(text: s, sourceCode: source, targetCode: target, kind: .text)
     }
 
-    /// 便宜的先導判斷：任何有文字內容的選取都值得啟動 debounce。
     static func looksLikeCandidate(_ raw: String) -> Bool {
         let s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !s.isEmpty, s.count <= maxTextLength else { return false }
         guard !isURLOrEmail(s) else { return false }
-        var hasContent = false
-        for ch in s {
-            if let scalar = ch.unicodeScalars.first, isHan(scalar) {
-                hasContent = true
-                break
-            }
-            if isLatinCharacter(ch),
-               ch.unicodeScalars.contains(where: { CharacterSet.letters.contains($0) }) {
-                hasContent = true
-                break
-            }
-        }
-        return hasContent
+        return containsLetter(s)
+    }
+
+    static func containsLetter(_ s: String) -> Bool {
+        s.unicodeScalars.contains { CharacterSet.letters.contains($0) }
     }
 
     static func isURLOrEmail(_ s: String) -> Bool {

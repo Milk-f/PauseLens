@@ -1,6 +1,7 @@
 # macOS / build artifacts
 .build/
 dist/
+release/
 *.app
 
 # Local secrets (never commit)
