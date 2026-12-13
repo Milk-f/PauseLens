@@ -6,7 +6,8 @@
 
 - **單詞**：`格式` → `格式` / `layout: 佈局`（詞典格式）
 - **句子／段落**：`It was thoughtful of you...` → `你先哄他們入睡，真是細心。`
-- **多語言**：`ありがとう` → `謝謝`、`감사합니다` → `謝謝`、`спасибо` → `謝謝`、`สวัสดี` → `你好`
+- **多語言**：`ありがとう` → `謝謝`、`감사합니다` → `謝謝`、`спасибо` → `謝謝`、`สวัสดี` → `你好`、`Дякую` → `謝謝`
+- **正確性**：繁體轉換只在模型真的輸出簡體時觸發，`干擾` 不再被改成 `乾擾`
 - 不需要選擇「哪個 App」；也不用每句按快捷鍵
 
 ![主視窗](docs/control-window.png)
@@ -32,7 +33,7 @@
 - 主視窗／Dock／選單列三種入口
 - API Key 存 macOS Keychain；模型／API URL 可直接在設定改
 - 密碼欄位自動忽略；不記錄鍵盤、不截圖
-- 80 項純函式 self-test；無第三方依賴、無遙測
+- 102 項純函式 self-test；無第三方依賴、無遙測
 
 ## 系統需求
 
@@ -43,14 +44,16 @@
 
 ## 安裝（一般使用者）
 
-1. 到 [Releases](https://github.com/Milk-f/WordLens/releases/latest) 下載 `WordLens-1.2.0-universal.zip`（或 `.dmg`）。
-2. 解壓後，**右鍵 `install.command` → 打開**（第一次會被 Gatekeeper 攔一次）。
-3. 如系統要求管理員密碼，輸入即可；安裝器會把 App 複製到 `/Applications`、移除 quarantine，並開啟 App 與輔助使用設定。
+1. 到 [Releases](https://github.com/Milk-f/WordLens/releases/latest) 下載 `WordLens-1.2.1.dmg`（推薦）或 `WordLens-1.2.1-universal.zip`。
+2. 打開 DMG，把 **WordLens** 拖進 `Applications`。
+   - 用 zip 的話：解壓後把 `WordLens.app` 拖進 `Applications`。
+3. 到 `Applications`，**右鍵 WordLens → 打開**（第一次 Gatekeeper 會攔，按「打開」）。
 4. 在「系統設定 › 私隱與保安 › 輔助使用」勾選「**單詞鏡**」。
+5. 到「設定 › AI 模型」填 API Key。
 
-不需要 `git clone`、不需要 `build.sh`、不需要自己在「鑰匙圈存取」建立憑證。
+**不需要執行任何安裝腳本、不需要輸入管理員密碼**（Finder 通常不會問；非 admin 帳號除外），也不需要 `git clone`、`build.sh` 或自建憑證。
 
-> 這個版本是 **universal binary**（Apple Silicon + Intel），已用專案的本機自簽憑證簽名，並由安裝器移除 quarantine。它**沒有 Apple Developer ID／notarization**；要完全沒有 Gatekeeper 警告，必須有 Apple Developer Program（US$99/年），見 [docs/RELEASING.md](docs/RELEASING.md)。
+> 這個版本是 **universal binary**（Apple Silicon + Intel），已用專案的本機自簽憑證簽名。它**沒有 Apple Developer ID／notarization**；第一次仍需「右鍵 → 打開」。要完全沒有 Gatekeeper 警告，必須有 Apple Developer Program（US$99/年），見 [docs/NOTARIZATION.md](docs/NOTARIZATION.md)。
 
 ## 從原始碼建置（開發者）
 
@@ -159,7 +162,7 @@ open /Applications/WordLens.app
 ## 命令列
 
 ```bash
-# 純函式測試（80 項）
+# 純函式測試（102 項）
 dist/WordLens.app/Contents/MacOS/WordLens --selftest
 
 # 直接翻譯（會呼叫 API）
@@ -169,6 +172,7 @@ dist/WordLens.app/Contents/MacOS/WordLens --translate "ありがとう"
 dist/WordLens.app/Contents/MacOS/WordLens --translate "감사합니다"
 dist/WordLens.app/Contents/MacOS/WordLens --translate "спасибо"
 dist/WordLens.app/Contents/MacOS/WordLens --translate "สวัสดี"
+dist/WordLens.app/Contents/MacOS/WordLens --translate "Дякую"
 dist/WordLens.app/Contents/MacOS/WordLens --translate "layout" \
   --context "The page layout is clean."
 
@@ -219,8 +223,7 @@ WordLens/
   Resources/AppIcon.icns
   docs/
   build.sh                universal build
-  package.sh              release zip／dmg
-  install.command         使用者一鍵安裝
+  package.sh              release zip／dmg（DMG 拖曳安裝）
 ```
 
 - 只用 Command Line Tools 的 `swiftc`，不需要 Xcode。
@@ -231,9 +234,9 @@ WordLens/
 
 | 症狀 | 處理 |
 |---|---|
-| 安裝後第一次打不開 | 右鍵 `install.command` → 打開（Gatekeeper）；或右鍵 App → 打開 |
+| 安裝後第一次打不開 | 到 `Applications` 右鍵 WordLens → 打開（Gatekeeper）；只需一次 |
 | 選字後完全沒反應 | 主視窗看權限是否已授權；看 `~/Library/Logs/WordLens/wordlens.log` |
-| 日文／韓文／俄文／泰文 | 1.2.0 起會自動偵測並翻成繁中；若仍無反應，回報 App 名稱與選取文字 |
+| 日文／韓文／俄文／泰文 | 1.2.1 起會自動偵測並翻成繁中；若仍無反應，回報 App 名稱與選取文字 |
 | 某個 App 選字沒反應 | 該 App 可能不提供 AX 選取文字（部分 Electron／遠端桌面）；不會用 Cmd+C 模擬，避免碰到密碼 |
 | 密碼欄位 | 已自動忽略；不會翻譯 |
 | 選取超過 1000 字 | 不會送出；請縮短選取 |
@@ -250,6 +253,6 @@ WordLens/
 
 ## English
 
-WordLens shows an AI translation card in the top-left corner after you select **any text in any macOS app** and pause for 2 seconds. It auto-detects Japanese, Korean, Russian, Thai, French, German, Spanish and more. Single Chinese/English words use a dictionary-style result; sentences, paragraphs and other languages are translated as a whole. Prebuilt universal zip/dmg with a one-click `install.command` are available on the Releases page.
+WordLens shows an AI translation card in the top-left corner after you select **any text in any macOS app** and pause for 2 seconds. It auto-detects Japanese, Korean, Russian, Thai, French, German, Spanish and more. Single Chinese/English words use a dictionary-style result; sentences, paragraphs and other languages are translated as a whole. Prebuilt universal zip/dmg are available on the Releases page; drag the app to Applications and right-click Open once.
 
 See [README.en.md](README.en.md) for the English quick start.

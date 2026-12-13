@@ -1,6 +1,6 @@
 # macOS 簽名與輔助使用權限
 
-> **一般使用者**：不需要看這份文件。請下載 Release 的 `WordLens-<version>-universal.zip`，右鍵 `install.command` → 打開即可。預編譯版已由發佈者用本機自簽憑證簽名，安裝器會處理 quarantine 與 `/Applications`。
+> **一般使用者**：不需要看這份文件。請下載 Release 的 DMG，把 App 拖進 `/Applications`，到 `Applications` 右鍵 App → 打開（第一次 Gatekeeper 攔截）。預編譯版已由發佈者用本機自簽憑證簽名；不需要執行腳本或建立憑證。
 >
 > 以下說明給**自行建置／開發者**，以及為什麼 macOS 26/27 需要穩定的簽名身分。
 
@@ -54,7 +54,7 @@ ditto dist/WordLens.app /Applications/WordLens.app
 open /Applications/WordLens.app
 ```
 
-或使用 Release 的 `install.command`（會自動簽名/複製/開啟設定）。完整發佈流程見 [RELEASING.md](RELEASING.md)。
+發佈流程與公證步驟見 [RELEASING.md](RELEASING.md) 與 [NOTARIZATION.md](NOTARIZATION.md)。
 
 ## 授權輔助使用
 

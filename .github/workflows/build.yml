@@ -14,6 +14,15 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Build
         run: ./build.sh
+      - name: Self-test
+        env:
+          WORDLENS_CONFIG: ${{ runner.temp }}/wordlens-config.json
+          WORDLENS_LOG_DIR: ${{ runner.temp }}/wordlens-logs
+        run: dist/WordLens.app/Contents/MacOS/WordLens --selftest
+      - name: Verify universal
+        run: |
+          lipo -archs dist/WordLens.app/Contents/MacOS/WordLens | grep -q arm64
+          lipo -archs dist/WordLens.app/Contents/MacOS/WordLens | grep -q x86_64
       - name: Verify bundle
         run: |
           codesign --verify --deep --strict dist/WordLens.app

@@ -28,8 +28,8 @@ A small macOS helper that translates **any text selected in any app**. Select te
 - API key stored in macOS Keychain; model / API URL configurable
 - Output language: Auto / Traditional Chinese / English
 - Secure text fields ignored; no keystroke logging, no screenshots
-- 80 pure-function self-tests; no third-party dependencies, no telemetry
-- Universal binary (Apple Silicon + Intel); prebuilt release with one-click installer
+- 102 pure-function self-tests; no third-party dependencies, no telemetry
+- Universal binary (Apple Silicon + Intel); prebuilt DMG drag-to-Applications install
 
 ## Requirements
 
@@ -39,14 +39,16 @@ A small macOS helper that translates **any text selected in any app**. Select te
 
 ## Install (end users)
 
-1. Download `WordLens-1.2.0-universal.zip` (or `.dmg`) from [Releases](https://github.com/Milk-f/WordLens/releases/latest).
-2. Unzip, then **right-click `install.command` → Open** (Gatekeeper asks once).
-3. Enter the admin password if asked. The installer copies the app to `/Applications`, removes quarantine, launches WordLens and opens Accessibility settings.
+1. Download `WordLens-1.2.1.dmg` (recommended) or `WordLens-1.2.1-universal.zip` from [Releases](https://github.com/Milk-f/WordLens/releases/latest).
+2. Open the DMG and drag **WordLens** into `Applications`.
+   - For the zip: unzip and drag `WordLens.app` into `Applications`.
+3. In `Applications`, **right-click WordLens → Open** (Gatekeeper asks once).
 4. Enable **單詞鏡** under **System Settings › Privacy & Security › Accessibility**.
+5. Open **Settings › AI 模型** and enter your API key.
 
-No `git clone`, no build, no manual certificate creation.
+No installer script, no admin password, no `git clone`, no build, no manual certificate creation.
 
-> The app is a **universal binary** signed with the project's local self-signed certificate and the installer removes the quarantine flag. It is **not Developer ID / notarized**; a fully Gatekeeper-clean install requires the Apple Developer Program (US$99/year), see [docs/RELEASING.md](docs/RELEASING.md).
+> The app is a **universal binary** signed with the project's local self-signed certificate. It is **not Developer ID / notarized**; the first launch still needs right-click → Open. A fully Gatekeeper-clean install requires the Apple Developer Program (US$99/year), see [docs/NOTARIZATION.md](docs/NOTARIZATION.md).
 
 ## Build from source (developers)
 
@@ -121,7 +123,7 @@ dist/WordLens.app/Contents/MacOS/WordLens --preview ja --out dist/preview-ja.png
 - Selections over 1000 characters are not sent.
 - A key entered in Settings is stored in the macOS Keychain; it is not written to the config file or logs.
 - No server, no account, no telemetry, no auto-update.
-- The prebuilt app is signed with the project's local self-signed certificate, not notarized; the installer removes quarantine. Report vulnerabilities via [SECURITY.md](SECURITY.md).
+- The prebuilt app is signed with the project's local self-signed certificate, not notarized; drag it to Applications and right-click Open once. Report vulnerabilities via [SECURITY.md](SECURITY.md).
 
 ## License
 

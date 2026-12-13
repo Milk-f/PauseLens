@@ -1,4 +1,5 @@
 import Foundation
+import NaturalLanguage
 
 enum TranslationError: Error, LocalizedError, Equatable {
     case missingKey
@@ -66,72 +67,92 @@ final class Translator {
             return
         }
 
-        let body: [String: Any] = [
-            "model": settings.model,
-            "messages": Self.messages(for: input, context: effectiveContext),
-            "temperature": 0.2,
-            "max_tokens": input.isWord ? 60 : 600,
-            "stream": false
-        ]
-        guard let httpBody = try? JSONSerialization.data(withJSONObject: body) else {
-            completion(.failure(.badResponse))
-            return
-        }
+        let messages = Self.messages(for: input, context: effectiveContext)
 
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.timeoutInterval = 12
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
-        request.httpBody = httpBody
-
-        let contentDescription = input.isWord ? "word=\(input.text)" : "len=\(input.text.count)"
-        Log.shared.write("API request kind=\(input.kind.rawValue) \(input.sourceCode)->\(input.targetCode) \(contentDescription) ctxLen=\(effectiveContext?.count ?? 0) model=\(settings.model)")
-        let started = Date()
-
-        session.dataTask(with: request) { [weak self] data, response, error in
-            guard let self else { return }
-            let elapsed = Int(Date().timeIntervalSince(started) * 1000)
-
-            if let error = error {
-                let nsError = error as NSError
-                let mapped: TranslationError = nsError.code == NSURLErrorTimedOut ? .timeout : .network
-                Log.shared.write("API error kind=\(input.kind.rawValue) \(nsError.domain)/\(nsError.code) \(elapsed)ms")
-                completion(.failure(mapped))
-                return
-            }
-
-            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-            guard status == 200 else {
-                let mapped: TranslationError
-                switch status {
-                case 401: mapped = .unauthorized
-                case 402: mapped = .insufficientBalance
-                case 429: mapped = .rateLimited
-                default: mapped = .server(status)
-                }
-                let snippet = data.flatMap { String(data: $0, encoding: .utf8) }?
-                    .prefix(160) ?? ""
-                Log.shared.write("API http \(status) kind=\(input.kind.rawValue) \(elapsed)ms body=\(snippet)")
-                completion(.failure(mapped))
-                return
-            }
-
-            guard let content = Self.content(from: data),
-                  let cleaned = Self.sanitize(content, for: input, convert: settings.convertToTraditional) else {
-                Log.shared.write("API bad response kind=\(input.kind.rawValue) \(elapsed)ms")
+        func send(_ messages: [[String: String]], attempt: Int) {
+            let body: [String: Any] = [
+                "model": settings.model,
+                "messages": messages,
+                "temperature": 0.2,
+                "max_tokens": input.isWord ? (attempt > 0 ? 100 : 60) : 600,
+                "stream": false
+            ]
+            guard let httpBody = try? JSONSerialization.data(withJSONObject: body) else {
                 completion(.failure(.badResponse))
                 return
             }
 
-            self.storeCache(cacheKey, cleaned)
-            if input.isWord {
-                Log.shared.write("API ok word=\(input.text) result=\(cleaned) \(elapsed)ms")
-            } else {
-                Log.shared.write("API ok kind=text resultLen=\(cleaned.count) \(elapsed)ms")
-            }
-            completion(.success(cleaned))
-        }.resume()
+            var request = URLRequest(url: url)
+            request.httpMethod = "POST"
+            request.timeoutInterval = 12
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+            request.httpBody = httpBody
+
+            let contentDescription = input.isWord ? "word=\(input.text)" : "len=\(input.text.count)"
+            Log.shared.write("API request kind=\(input.kind.rawValue) \(input.sourceCode)->\(input.targetCode) \(contentDescription) ctxLen=\(effectiveContext?.count ?? 0) attempt=\(attempt) model=\(settings.model)")
+            let started = Date()
+
+            session.dataTask(with: request) { [weak self] data, response, error in
+                guard let self else { return }
+                let elapsed = Int(Date().timeIntervalSince(started) * 1000)
+
+                if let error = error {
+                    let nsError = error as NSError
+                    let mapped: TranslationError = nsError.code == NSURLErrorTimedOut ? .timeout : .network
+                    Log.shared.write("API error kind=\(input.kind.rawValue) \(nsError.domain)/\(nsError.code) \(elapsed)ms")
+                    completion(.failure(mapped))
+                    return
+                }
+
+                let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+                guard status == 200 else {
+                    let mapped: TranslationError
+                    switch status {
+                    case 401: mapped = .unauthorized
+                    case 402: mapped = .insufficientBalance
+                    case 429: mapped = .rateLimited
+                    default: mapped = .server(status)
+                    }
+                    let snippet = data.flatMap { String(data: $0, encoding: .utf8) }?
+                        .prefix(160) ?? ""
+                    Log.shared.write("API http \(status) kind=\(input.kind.rawValue) \(elapsed)ms body=\(snippet)")
+                    completion(.failure(mapped))
+                    return
+                }
+
+                guard let content = Self.content(from: data),
+                      let cleaned = Self.sanitize(content, for: input, convert: settings.convertToTraditional) else {
+                    Log.shared.write("API bad response kind=\(input.kind.rawValue) \(elapsed)ms")
+                    completion(.failure(.badResponse))
+                    return
+                }
+
+                if attempt < 2, input.isWord, input.sourceCode == "en", input.targetCode == "zh-Hant",
+                   Self.isWeakWordResult(cleaned) {
+                    Log.shared.write("API weak word result; retrying word=\(input.text)")
+                    var strict = messages
+                    if let last = strict.indices.last, strict[last]["role"] == "user" {
+                        let base = strict[last]["content"] ?? ""
+                        strict[last]["content"] = base + "\n\n請務必輸出至少一個繁體中文對應詞；不要只寫詞性、使用說明或解釋，尤其不要只輸出「感嘆詞」。"
+                    } else {
+                        strict.append(["role": "user", "content": "請務必輸出至少一個繁體中文對應詞。"])
+                    }
+                    send(strict, attempt: attempt + 1)
+                    return
+                }
+
+                self.storeCache(cacheKey, cleaned)
+                if input.isWord {
+                    Log.shared.write("API ok word=\(input.text) result=\(cleaned) \(elapsed)ms")
+                } else {
+                    Log.shared.write("API ok kind=text resultLen=\(cleaned.count) \(elapsed)ms")
+                }
+                completion(.success(cleaned))
+            }.resume()
+        }
+
+        send(messages, attempt: 0)
     }
 
     // MARK: - 提示詞
@@ -146,7 +167,9 @@ final class Translator {
 
     static let systemPromptEN = """
     你是繁體中文（香港）英漢詞典編輯。使用者會給你一個英文單詞，以及它所在的句子（可能為空）。
-    請給出該單詞在該句子語境下最貼切的繁體中文釋義（最多 2 個，以「；」分隔），可標註詞性（n./v./adj.）。
+    請給出該單詞在該句子語境下最貼切的繁體中文釋義（最多 2 個，以「；」分隔）。
+    你必須輸出至少一個繁體中文對應詞；不可只輸出詞性、使用說明或解釋。
+    詞性只可用 n./v./adj./adv. 簡寫；若無法確定詞性，省略。
     不要英文單詞本身、例句、解釋、引號、markdown。只輸出結果，例如：格式
     若沒有句子，給最常見釋義。
     """
@@ -265,7 +288,8 @@ final class Translator {
             s = s.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !s.isEmpty else { return nil }
 
-            if convert, LanguageCatalog.isChinese(input.sourceCode) || LanguageCatalog.isChinese(input.targetCode) {
+            if convert, LanguageCatalog.isChinese(input.sourceCode) || LanguageCatalog.isChinese(input.targetCode),
+               shouldConvert(s) {
                 s = traditionalize(s)
             }
             if s.count > 120 { s = String(s.prefix(120)) + "…" }
@@ -278,13 +302,39 @@ final class Translator {
         s = s.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !s.isEmpty else { return nil }
 
-        if convert, LanguageCatalog.isChinese(input.targetCode) {
+        if convert, LanguageCatalog.isChinese(input.targetCode), shouldConvert(s) {
             s = traditionalize(s)
         }
         if s.count > 1600 {
             s = String(s.prefix(1600)) + "…"
         }
         return s
+    }
+
+    static func isWeakWordResult(_ s: String) -> Bool {
+        let hasHan = s.unicodeScalars.contains { SelectionFilter.isHan($0) }
+        if !hasHan { return true }
+        if s.contains("用於"), !s.contains("："), !s.contains(":"), !s.contains("；") { return true }
+        let posOnly = ["感嘆詞", "感嘆", "名詞", "動詞", "形容詞", "副詞", "詞性",
+                       "介詞", "連詞", "代詞", "語氣詞", "助詞"]
+        if posOnly.contains(where: { s.contains($0) }),
+           !s.contains("："), !s.contains(":"), !s.contains("；") {
+            return true
+        }
+        return false
+    }
+
+    /// 只在模型真的輸出簡體時才轉繁體。
+    /// ICU 的 Hans→Hant 是字元級轉換，會把「干擾」的「干」改成「乾」；
+    /// prompt 已要求繁體，所以模型輸出多數已是繁體，不應無條件再轉。
+    static func shouldConvert(_ s: String) -> Bool {
+        guard !s.isEmpty else { return false }
+        let recognizer = NLLanguageRecognizer()
+        recognizer.processString(s)
+        guard let top = recognizer.languageHypotheses(withMaximum: 1).max(by: { $0.value < $1.value }) else {
+            return false
+        }
+        return top.key.rawValue == "zh-Hans" && top.value >= 0.8
     }
 
     static func traditionalize(_ s: String) -> String {

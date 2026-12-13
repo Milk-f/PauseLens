@@ -23,8 +23,15 @@ func runSelfTest() -> Int32 {
     check("detect ru", LanguageDetector.detect("спасибо").code == "ru")
     check("detect th", LanguageDetector.detect("สวัสดี").code == "th")
     check("detect ja kanji", LanguageDetector.detect("翻訳").code == "ja")
+    check("detect ja kanji 2", LanguageDetector.detect("東京").code == "ja")
+    check("detect ja nihongo", LanguageDetector.detect("日本語").code == "ja")
+    check("detect ambiguous 会社 stays zh", LanguageDetector.detect("会社").code.hasPrefix("zh"))
     check("detect zh", LanguageDetector.detect("格式").code.hasPrefix("zh"))
+    check("detect zh app", LanguageDetector.detect("應用程式").code.hasPrefix("zh"))
     check("detect en", LanguageDetector.detect("layout").code == "en")
+    check("detect en street with digits", LanguageDetector.detect("123 Main Street").code == "en")
+    check("detect uk", LanguageDetector.detect("Дякую").code == "uk")
+    check("detect ru", LanguageDetector.detect("спасибо").code == "ru")
 
     // 候選判斷：任何文字字母都算
     check("candidate ja", SelectionFilter.looksLikeCandidate("ありがとう"))
@@ -50,6 +57,17 @@ func runSelfTest() -> Int32 {
     check("zh compound word", SelectionFilter.validate("應用程式")?.kind == .word)
 
     // 非中英文字 → text mode，目標繁中
+    let jaNihongo = SelectionFilter.validate("日本語")
+    check("ja nihongo text", jaNihongo?.kind == .text)
+    check("ja nihongo source", jaNihongo?.sourceCode == "ja")
+    check("ja nihongo direction", jaNihongo?.directionLabel == "日 → 中")
+    let street = SelectionFilter.validate("123 Main Street")
+    check("street source en", street?.sourceCode == "en")
+    check("street direction", street?.directionLabel == "英 → 中")
+    let uk = SelectionFilter.validate("Дякую")
+    check("uk source", uk?.sourceCode == "uk")
+    check("uk target zh", uk?.targetCode == "zh-Hant")
+
     let ja = SelectionFilter.validate("ありがとう")
     check("ja is text", ja?.kind == .text)
     check("ja source", ja?.sourceCode == "ja")
@@ -119,6 +137,14 @@ func runSelfTest() -> Int32 {
     check("sanitize duplicate source", Translator.sanitize("layout: 格式", for: enWord) == "格式")
     check("sanitize empty", Translator.sanitize("   ", for: enWord) == nil)
     check("sanitize keeps dictionary format", Translator.sanitize("layout: 佈局", for: zhWord)?.contains("layout") == true)
+    check("sanitize preserves traditional gan", Translator.sanitize("v. 干擾；妨礙", for: enWord)?.contains("干擾") == true)
+    check("sanitize converts simplified gan", Translator.sanitize("v. 干扰；妨碍", for: enWord)?.contains("干擾") == true)
+    check("shouldConvert traditional false", !Translator.shouldConvert("干擾"))
+    check("shouldConvert simplified true", Translator.shouldConvert("干扰"))
+    check("weak word no han", Translator.isWeakWordResult("interjection"))
+    check("weak word usage only", Translator.isWeakWordResult("感嘆詞（用於打招呼或引起注意）"))
+    check("weak word pos only", Translator.isWeakWordResult("感嘆詞"))
+    check("strong word result", !Translator.isWeakWordResult("你好；餵"))
     check("sanitize text keeps paragraphs", Translator.sanitize("Hello.\n\nWorld.", for: jaText)?.contains("\n") == true)
     check("traditional conversion", Translator.traditionalize("字体").contains("體"))
 

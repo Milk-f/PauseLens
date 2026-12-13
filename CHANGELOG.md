@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.2.1 — 2026-12-13
+
+### P0 正確性
+- 繁體轉換只在模型真的輸出簡體時才觸發（`NLLanguageRecognizer`，`zh-Hans` 信度 >= 0.8）；`干擾` 不再被改成 `乾擾`
+- 漢字-only 日文門檻 0.6 → 0.5：`日本語` 正確判為 `日 → 中`；`格式` 仍為 `中 → 英`
+- self-test 新增 `干擾`／`干扰`／`日本語`／`会社`／`123 Main Street`／`Дякую` 等回歸案例（102 項）
+
+### P1／P2
+- `hello` 只回詞性時自動重試（最多 2 次），prompt 明確要求至少一個中文對應詞
+- `123 Main Street` 不再標成印尼文；西里爾語交給 NaturalLanguage 區分 `uk`／`ru`
+- 輸出語言下方加註「與來源相同時會自動翻成另一種語言」
+- `build.sh` 支援 hardened runtime／timestamp；`package.sh` 支援 `WORDLENS_NOTARIZE=1` 的「簽名 → 公證 → staple → 打包」順序
+- Release 改為 **DMG 拖曳安裝**，移除未簽名的 `install.command`／管理員密碼／`xattr` 流程
+- CI 加 `--selftest` 與 universal arch 檢查
+- 修正 `docs/NOTARIZATION.md` 的簡體字與流程矛盾
+
 ## 1.2.0 — 2026-12-13
 
 ### F01 安裝路徑

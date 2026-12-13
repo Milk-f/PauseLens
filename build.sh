@@ -51,8 +51,13 @@ cp "$ROOT/Resources/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
 chmod +x "$APP/Contents/MacOS/WordLens"
 
 IDENTITY="${WORDLENS_CODESIGN_IDENTITY:-WordLens Local Signing}"
+SIGN_ARGS=(--force --identifier com.local.wordlens)
+if [[ "$IDENTITY" == Developer\ ID\ Application:* ]] || [[ "${WORDLENS_NOTARIZE:-0}" == "1" ]]; then
+  # Developer ID/notarization requires hardened runtime + secure timestamp.
+  SIGN_ARGS+=(--options runtime --timestamp)
+fi
 echo "==> Signing (identity: $IDENTITY, ad-hoc fallback)"
-if codesign --force --sign "$IDENTITY" --identifier com.local.wordlens "$APP" 2>/dev/null; then
+if codesign "${SIGN_ARGS[@]}" --sign "$IDENTITY" "$APP" 2>/dev/null; then
   SIGNED_WITH="$IDENTITY"
 else
   echo "    warning: signing identity not found; falling back to ad-hoc"

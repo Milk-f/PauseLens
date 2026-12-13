@@ -23,19 +23,34 @@ echo "==> Signed by: $AUTH"
 codesign --verify --deep --strict dist/WordLens.app
 echo "==> Archs: $(lipo -archs dist/WordLens.app/Contents/MacOS/WordLens)"
 
+if [[ "${WORDLENS_NOTARIZE:-0}" == "1" ]]; then
+  if [[ "$AUTH" != Developer\ ID\ Application:* ]]; then
+    echo "ERROR: WORDLENS_NOTARIZE=1 需要 Developer ID Application 簽名。"
+    exit 1
+  fi
+  PROFILE="${NOTARY_PROFILE:?請設定 NOTARY_PROFILE（notarytool --keychain-profile 的名稱）}"
+  TMPDIR_N="$(mktemp -d)"
+  ditto -c -k --keepParent dist/WordLens.app "$TMPDIR_N/WordLens.zip"
+  echo "==> Notarizing"
+  xcrun notarytool submit "$TMPDIR_N/WordLens.zip" --keychain-profile "$PROFILE" --wait
+  xcrun stapler staple dist/WordLens.app
+  xcrun stapler validate dist/WordLens.app
+  rm -rf "$TMPDIR_N"
+fi
+
 rm -rf "$RELEASE"
 mkdir -p "$RELEASE"
 ditto dist/WordLens.app "$RELEASE/WordLens.app"
-cp install.command "$RELEASE/install.command"
-chmod +x "$RELEASE/install.command"
 cp README.md "$RELEASE/README.md"
 cp LICENSE "$RELEASE/LICENSE"
 
 rm -f "$ZIP" "$DMG"
 (
   cd "$RELEASE"
-  /usr/bin/zip -r -q "$ZIP" WordLens.app install.command README.md LICENSE
+  /usr/bin/zip -r -q "$ZIP" WordLens.app README.md LICENSE
 )
+# Standard drag-to-Applications DMG; no installer script, no admin password.
+ln -s /Applications "$RELEASE/Applications"
 hdiutil create -volname "WordLens" -srcfolder "$RELEASE" -ov -format UDZO "$DMG" >/dev/null
 
 echo "==> Built:"

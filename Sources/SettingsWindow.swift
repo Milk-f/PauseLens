@@ -198,6 +198,12 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         generalPane.addArrangedSubview(UIComponents.row([
             UIComponents.fieldLabel("輸出語言", width: 64), targetPopup
         ], spacing: 8))
+        generalPane.addArrangedSubview(UIComponents.wrappingLabel(
+            "選的輸出語言與來源相同時，會自動翻成另一種語言（中↔英）。",
+            size: 10.5,
+            color: .tertiaryLabelColor,
+            width: 592
+        ))
         generalPane.addArrangedSubview(contextCheckbox)
         generalPane.addArrangedSubview(note)
     }
@@ -287,7 +293,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         let openSettings = UIComponents.button("開啟系統設定", target: self, action: #selector(openAccessibilitySettings))
         let logs = UIComponents.link("開啟日誌", target: self, action: #selector(openLogs))
         let diagnostics = UIComponents.link("執行診斷", target: self, action: #selector(runDiagnostics))
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.2.0"
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.2.1"
         versionLabel.stringValue = "WordLens \(version) · MIT License"
         versionLabel.font = .systemFont(ofSize: 11)
         versionLabel.textColor = .secondaryLabelColor

@@ -54,8 +54,8 @@ WordLens 是一個本機 macOS App，沒有伺服器、沒有帳號系統、沒�
 
 - 無第三方套件依賴，只使用 Apple 的 AppKit / Foundation / ApplicationServices / NaturalLanguage。
 - 專案使用本機自簽憑證簽名（ad-hoc 在 macOS 26/27 無法取得輔助使用）；憑證私鑰不會進入儲存庫。
-- Release 的 prebuilt App 已由發佈者用同一張本機自簽憑證簽名；使用者不需要建立憑證。App **未經 Developer ID／Apple 公證**，安裝器會移除 quarantine；完整 Gatekeeper 放行需要 Apple Developer Program（見 `docs/RELEASING.md`）。
-- 安裝器是專案內的開源 shell script；不從網路下載額外內容，不安裝系统服務。
+- Release 的 prebuilt App 已由發佈者用同一張本機自簽憑證簽名；使用者不需要建立憑證。App **未經 Developer ID／Apple 公證**；使用者把 App 拖進 `/Applications` 後，需右鍵打開一次。完整 Gatekeeper 放行需要 Apple Developer Program（見 `docs/NOTARIZATION.md`）。
+- Release 不安裝腳本、不要求管理員密碼、不執行 `xattr`；使用者只拖曳 App 並右鍵打開。
 
 ## 給貢獻者
 

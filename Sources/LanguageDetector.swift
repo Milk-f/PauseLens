@@ -20,6 +20,10 @@ enum LanguageCatalog {
         case "ko": return "韓文"
         case "ru": return "俄文"
         case "uk": return "烏克蘭文"
+        case "bg": return "保加利亞文"
+        case "sr": return "塞爾維亞文"
+        case "mk": return "馬其頓文"
+        case "kk": return "哈薩克文"
         case "th": return "泰文"
         case "fr": return "法文"
         case "de": return "德文"
@@ -47,6 +51,10 @@ enum LanguageCatalog {
         case "ko": return "韓"
         case "ru": return "俄"
         case "uk": return "烏"
+        case "bg": return "保"
+        case "sr": return "塞"
+        case "mk": return "馬"
+        case "kk": return "哈"
         case "th": return "泰"
         case "fr": return "法"
         case "de": return "德"
@@ -101,24 +109,39 @@ enum LanguageDetector {
         if hasKana { return DetectedLanguage(code: "ja") }
         if hasHangul { return DetectedLanguage(code: "ko") }
         if hasThai { return DetectedLanguage(code: "th") }
-        if hasCyrillic { return DetectedLanguage(code: "ru") }
+        if hasCyrillic {
+            if let top = recognized(text), ["uk", "bg", "sr", "mk", "kk"].contains(top.code), top.confidence >= 0.6 {
+                return DetectedLanguage(code: top.code)
+            }
+            return DetectedLanguage(code: "ru")
+        }
         if hasArabic { return DetectedLanguage(code: "ar") }
         if hasHebrew { return DetectedLanguage(code: "he") }
         if hasDevanagari { return DetectedLanguage(code: "hi") }
         if hasGreek { return DetectedLanguage(code: "el") }
 
         if hasHan {
-            if let top = recognized(text), top.code == "ja", top.confidence >= 0.6 {
+            // 漢字-only 的日文（日本語 0.58、東京 0.91）與中文（格式 0.21）分界；
+            // 0.5 可救回 日本語，又不會誤傷常見中文詞。会社 0.32 屬真正歧義，保留中文。
+            if let top = recognized(text), top.code == "ja", top.confidence >= 0.5 {
                 return DetectedLanguage(code: "ja")
             }
             return DetectedLanguage(code: "zh-Hant")
         }
 
         if hasLatin {
+            let digits = scalars.filter { CharacterSet.decimalDigits.contains($0) }.count
+            if digits > 0, Double(digits) / Double(max(1, text.count)) >= 0.2 {
+                return DetectedLanguage(code: "en")
+            }
             guard let top = recognized(text) else {
                 return DetectedLanguage(code: "en")
             }
             if top.code == "en" || top.confidence < 0.55 || text.count < 5 {
+                return DetectedLanguage(code: "en")
+            }
+            // 印尼文／馬來文對短英文街名容易過度自信；低於 0.75 時視為英文。
+            if ["id", "ms", "tl"].contains(top.code), top.confidence < 0.75 {
                 return DetectedLanguage(code: "en")
             }
             return DetectedLanguage(code: top.code)
