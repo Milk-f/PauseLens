@@ -28,7 +28,13 @@ enum SelectionFilter {
         " \t\r\n\"'“”‘’「」『』《》〈〉()（）[]【】,，.。;；:：!！?？、…")
     static let sentencePunctuation = CharacterSet(charactersIn: ".!?。！？;；,，:：、")
     static let particles: Set<Character> = ["的", "了", "嗎", "呢", "吧", "啊"]
-    static let zhMaxLength = 6
+    static let zhMaxLength = 4
+    static let phrasePrefixes = ["看", "點", "按", "選", "開", "關", "複製", "取消", "展開", "收起",
+                                  "翻譯", "設定", "儲存", "刪除", "新增", "查看", "點擊", "輕觸",
+                                  "長按", "拖曳", "滑動", "載入", "執行", "返回", "輸入", "顯示",
+                                  "隱藏", "已", "未", "正在", "把", "將", "被", "請"]
+    static let phraseSuffixes = ["底部", "頂部", "左側", "右側", "中間", "上方", "下方",
+                                  "全文", "內容", "功能", "選項", "畫面", "視窗", "按鈕"]
 
     static func validate(_ raw: String,
                          maxLatin: Int = maxWordLengthDefault,
@@ -58,7 +64,12 @@ enum SelectionFilter {
             }
             if LanguageCatalog.isChinese(source), target == "en", isHanOnly(token), token.count <= zhMaxLength {
                 let chars = Array(token)
-                if chars.count <= 2 || !chars.contains(where: { particles.contains($0) }) {
+                // 3–4 字中文常是片語／UI 標籤；用動詞前綴或方位／內容後綴避免把「看全文」「點卡片」當單詞。
+                let looksPhrase = chars.count > 1 && (
+                    phrasePrefixes.contains(where: { token.hasPrefix($0) }) ||
+                    phraseSuffixes.contains(where: { token.hasSuffix($0) })
+                )
+                if !looksPhrase && (chars.count <= 2 || !chars.contains(where: { particles.contains($0) })) {
                     return SelectionInput(text: token, sourceCode: source, targetCode: target, kind: .word)
                 }
             }

@@ -18,10 +18,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Select
     private var hotKeyRefs: [EventHotKeyRef] = []
     private var hotKeyHandler: EventHandlerRef?
     private var localKeyMonitor: Any?
-    private var globalEscMonitor: Any?
 
     private var appVersion: String {
-        (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "1.2.3"
+        (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "1.2.4"
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -32,6 +31,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Select
         overlay = OverlayPanel(store: store)
         resultWindow = ResultWindowController()
         overlay.onOpenDetails = { [weak self] in self?.showResultWindow() }
+        overlay.onVisibilityChanged = { [weak self] visible in self?.setHotKeysEnabled(visible) }
+        resultWindow.onEscape = { [weak self] in self?.escapePressed() }
         resultWindow.onPinToggle = { [weak self] pinned in
             guard let self else { return }
             if pinned {
@@ -110,24 +111,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Select
             return noErr
         }, 1, &eventType, userData, &hotKeyHandler)
 
-        let signature = OSType(0x574C4E53) // 'WLNS'
-        for (id, key) in [(UInt32(1), UInt32(kVK_ANSI_C)), (UInt32(2), UInt32(kVK_ANSI_P))] {
-            var ref: EventHotKeyRef?
-            let hotKeyID = EventHotKeyID(signature: signature, id: id)
-            RegisterEventHotKey(key, UInt32(optionKey), hotKeyID, GetApplicationEventTarget(), 0, &ref)
-            if let ref { hotKeyRefs.append(ref) }
-        }
-
         localKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            if event.keyCode == 53 {
-                self?.escapePressed()
-                return nil
+            // 只有結果視窗是 key window 時才吃 Esc；不要在設定視窗／文字框吞掉 Esc。
+            guard event.keyCode == 53,
+                  let result = self?.resultWindow,
+                  result.window?.isVisible == true,
+                  result.window?.isKeyWindow == true else {
+                return event
             }
-            return event
+            self?.escapePressed()
+            return nil
         }
-        globalEscMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            guard event.keyCode == 53 else { return }
-            DispatchQueue.main.async { self?.escapePressed(global: true) }
+    }
+
+    /// 熱鍵只在浮層可見時註冊；使用 ⌃⌥C／⌃⌥P，避免吃掉其他 App 的 ⌥C／⌥P 字元。
+    private func setHotKeysEnabled(_ enabled: Bool) {
+        if enabled {
+            guard hotKeyRefs.isEmpty else { return }
+            let signature = OSType(0x574C4E53) // 'WLNS'
+            let modifiers = UInt32(controlKey | optionKey)
+            for (id, key) in [(UInt32(1), UInt32(kVK_ANSI_C)), (UInt32(2), UInt32(kVK_ANSI_P))] {
+                var ref: EventHotKeyRef?
+                let hotKeyID = EventHotKeyID(signature: signature, id: id)
+                let status = RegisterEventHotKey(key, modifiers, hotKeyID, GetApplicationEventTarget(), 0, &ref)
+                if status == noErr, let ref {
+                    hotKeyRefs.append(ref)
+                } else {
+                    Log.shared.write("hotkey registration failed id=\(id) status=\(status)")
+                }
+            }
+            Log.shared.write("hotkeys registered count=\(hotKeyRefs.count)")
+        } else {
+            for ref in hotKeyRefs { UnregisterEventHotKey(ref) }
+            hotKeyRefs.removeAll()
         }
     }
 
@@ -141,10 +157,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Select
         if let monitor = localKeyMonitor {
             NSEvent.removeMonitor(monitor)
             localKeyMonitor = nil
-        }
-        if let monitor = globalEscMonitor {
-            NSEvent.removeMonitor(monitor)
-            globalEscMonitor = nil
         }
     }
 
@@ -216,10 +228,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Select
         let detail = item("完整譯文…", #selector(showResultWindowMenu(_:)))
         detail.isEnabled = lastTranslation != nil
         menu.addItem(detail)
-        let copy = item("⌥C 複製譯文", #selector(copyResultMenu(_:)))
+        let copy = item("⌃⌥C 複製譯文", #selector(copyResultMenu(_:)))
         copy.isEnabled = lastTranslation != nil
         menu.addItem(copy)
-        let pin = item(overlay?.isPinned == true ? "⌥P 取消釘住" : "⌥P 釘住", #selector(togglePinMenu(_:)))
+        let pin = item(overlay?.isPinned == true ? "⌃⌥P 取消釘住" : "⌃⌥P 釘住", #selector(togglePinMenu(_:)))
         pin.isEnabled = lastTranslation != nil
         menu.addItem(pin)
         menu.addItem(.separator())
@@ -329,7 +341,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Select
     }
 
     private func currentCardContent() -> CardContent? {
-        if let content = overlay.lastContent { return content }
+        // 錯誤／載入中的卡片不能拿來複製或開全文。
+        if let content = overlay.lastContent, case .success = content.state { return content }
         if let last = lastTranslation { return lastCardContent(last) }
         return nil
     }
@@ -357,8 +370,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Select
         Log.shared.write("pinned=\(overlay.isPinned)")
     }
 
-    private func escapePressed(global: Bool = false) {
-        if global, !overlay.isVisible, resultWindow?.window?.isVisible != true { return }
+    private func escapePressed() {
         if resultWindow?.window?.isVisible == true {
             resultWindow.closePanel()
         }
@@ -454,7 +466,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Select
                 state: .loading,
                 kind: input.kind
             ),
-            displayMs: 30000
+            displayMs: 0
         )
         if input.isWord {
             Log.shared.write("translate display kind=word direction=\(direction) word=\(input.text)")

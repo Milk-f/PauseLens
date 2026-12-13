@@ -11,6 +11,8 @@ A small macOS helper that translates **any text selected in any app**. Select te
 
 ![Settings](docs/settings-window.png)
 
+![Full result window](docs/result-window.png)
+
 ![Word card](docs/overlay-live.png)
 
 ![Sentence card](docs/overlay-text.png)
@@ -24,15 +26,16 @@ A small macOS helper that translates **any text selected in any app**. Select te
 - Auto-detects Japanese, Korean, Russian, Thai, French, German, Spanish, etc.
 - Auto word/sentence mode; Chinese↔English words use a dictionary prompt
 - Overlay stays on top without stealing focus; auto-hides, or stays pinned
-- Click the card for a full selectable/scrollable result window
-- `⌥C` copies the pure translation, `⌥P` pins/unpins, `Esc` closes
+- Click the card footer for a full selectable/scrollable result window
+- `⌃⌥C` copies the pure translation, `⌃⌥P` pins/unpins, `Esc` closes the result window
+- Only the footer intercepts mouse clicks; the rest of the card is click-through
 - Completed results are kept even if the selection disappears; reopen via **Show last result**
 - Long passages use a length-based token budget; truncated responses are retried, never cached
 - Minimal main window; advanced options live in a separate Settings window
 - API key stored in macOS Keychain; model / API URL configurable
 - Output language: Auto / Traditional Chinese / English
 - Secure text fields ignored; no keystroke logging, no screenshots
-- 128 pure-function self-tests; no third-party dependencies, no telemetry
+- 141 pure-function self-tests; no third-party dependencies, no telemetry
 - Universal binary (Apple Silicon + Intel); prebuilt DMG drag-to-Applications install
 
 ## Requirements
@@ -43,7 +46,7 @@ A small macOS helper that translates **any text selected in any app**. Select te
 
 ## Install (end users)
 
-1. Download `WordLens-1.2.3.dmg` (recommended) or `WordLens-1.2.3-universal.zip` from [Releases](https://github.com/Milk-f/WordLens/releases/latest).
+1. Download `WordLens-1.2.4.dmg` (recommended) or `WordLens-1.2.4-universal.zip` from [Releases](https://github.com/Milk-f/WordLens/releases/latest).
 2. Open the DMG and drag **WordLens** into `Applications`.
    - For the zip: unzip and drag `WordLens.app` into `Applications`.
 3. In `Applications`, **right-click WordLens → Open** (Gatekeeper asks once).

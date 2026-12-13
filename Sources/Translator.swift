@@ -188,10 +188,9 @@ final class Translator {
 
     static let systemPromptZH = """
     你是繁體中文（香港）英漢詞典編輯。使用者會給你一個中文詞語。
-    請給出最貼切的英文對應詞（1 至 2 個，意思必須不同），每個寫成「英文: 中文簡釋」，以「；」分隔。
-    不要重複相同的中文簡釋；若只有一個貼切對應，只輸出一個。
-    不要參考任何文章上下文；不要例句、解釋、引號、markdown。只輸出結果，例如：
-    photo: 照片
+    請只輸出 1–2 個最貼切、最常用的英文對應詞，以「；」分隔。
+    以最通用的義項優先（例如「文字」優先 text，其次 writing／script）。
+    不要中文簡釋、不要例句、不要解釋、不要引號、不要 markdown。只輸出英文。
     """
 
     static let systemPromptEN = """
@@ -293,20 +292,25 @@ final class Translator {
             s = lines.joined(separator: "；")
 
             if LanguageCatalog.isChinese(input.sourceCode) {
+                // 中→英只留英文 headword：去掉舊格式的中文簡釋，並按 headword 去重。
+                s = s.replacingOccurrences(of: ";", with: "；")
                 var seen = Set<String>()
                 var kept: [String] = []
                 for part in s.split(separator: "；") {
                     let entry = part.trimmingCharacters(in: .whitespaces)
                     guard !entry.isEmpty else { continue }
-                    let gloss: String
+                    let headword: String
                     if let idx = entry.firstIndex(where: { $0 == ":" || $0 == "：" }) {
-                        gloss = String(entry[entry.index(after: idx)...]).trimmingCharacters(in: .whitespaces)
+                        headword = String(entry[..<idx]).trimmingCharacters(in: .whitespaces)
                     } else {
-                        gloss = entry
+                        headword = entry
                     }
-                    if seen.contains(gloss) { continue }
-                    seen.insert(gloss)
-                    kept.append(entry)
+                    guard !headword.isEmpty else { continue }
+                    let key = headword.lowercased()
+                    if seen.contains(key) { continue }
+                    seen.insert(key)
+                    kept.append(headword)
+                    if kept.count == 2 { break }
                 }
                 s = kept.joined(separator: "；")
             }

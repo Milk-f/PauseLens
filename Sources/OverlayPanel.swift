@@ -38,7 +38,9 @@ final class CardView: NSView {
     private let sourceLabel = NSTextField(labelWithString: "")
     private let resultLabel = NSTextField(wrappingLabelWithString: "")
     private let footerLabel = NSTextField(labelWithString: "")
+    private let footerButton = NSButton()
     private var lastContent: CardContent?
+    var onFooterClick: (() -> Void)?
     private var pinned = false
     private static let previewLimit = 800
 
@@ -76,6 +78,13 @@ final class CardView: NSView {
         addSubview(sourceLabel)
         addSubview(resultLabel)
         addSubview(footerLabel)
+        footerButton.isBordered = false
+        footerButton.title = ""
+        footerButton.focusRingType = .none
+        footerButton.target = self
+        footerButton.action = #selector(footerClicked)
+        footerButton.isHidden = true
+        addSubview(footerButton)
 
         directionLabel.font = .systemFont(ofSize: 10, weight: .semibold)
         directionLabel.textColor = NSColor.white.withAlphaComponent(0.55)
@@ -88,6 +97,7 @@ final class CardView: NSView {
         sourceLabel.maximumNumberOfLines = 1
         sourceLabel.cell?.wraps = true
         sourceLabel.cell?.isScrollable = false
+        sourceLabel.cell?.truncatesLastVisibleLine = true
 
         resultLabel.font = .systemFont(ofSize: 23, weight: .medium)
         resultLabel.textColor = .white
@@ -101,6 +111,10 @@ final class CardView: NSView {
         footerLabel.lineBreakMode = .byTruncatingTail
         footerLabel.maximumNumberOfLines = 1
         footerLabel.isHidden = true
+    }
+
+    @objc private func footerClicked() {
+        onFooterClick?()
     }
 
     required init?(coder: NSCoder) {
@@ -138,6 +152,7 @@ final class CardView: NSView {
         }
         resultLabel.maximumNumberOfLines = isText ? 6 : 3
         footerLabel.isHidden = content.state != .success
+        footerButton.isHidden = footerLabel.isHidden
         updateFooter()
         needsLayout = true
     }
@@ -152,23 +167,31 @@ final class CardView: NSView {
         guard let content = lastContent, content.state == .success else {
             footerLabel.stringValue = ""
             footerLabel.isHidden = true
+            footerButton.isHidden = true
             return
         }
         let count = content.copyText.count
         if content.kind == .text {
             footerLabel.stringValue = pinned
-                ? "📌 已釘住 · 共 \(count) 字 · ⌥C 複製 · ⌥P 取消"
-                : "共 \(count) 字 · ⌥C 複製 · ⌥P 釘住 · 點卡片看全文"
+                ? "📌 已釘住 · 共 \(count) 字元 · ⌃⌥C 複製 · ⌃⌥P 取消"
+                : "共 \(count) 字元 · ⌃⌥C 複製 · ⌃⌥P 釘住 · 點底部看全文"
         } else {
             footerLabel.stringValue = pinned
-                ? "📌 已釘住 · ⌥C 複製 · ⌥P 取消"
-                : "⌥C 複製 · ⌥P 釘住 · 點卡片看全文"
+                ? "📌 已釘住 · ⌃⌥C 複製 · ⌃⌥P 取消"
+                : "⌃⌥C 複製 · ⌃⌥P 釘住"
         }
         footerLabel.isHidden = false
+        footerButton.isHidden = false
     }
 
     private var footerHeight: CGFloat {
         footerLabel.isHidden ? 0 : 16
+    }
+
+    /// 只有 footer 需要接收滑鼠；卡片其餘區域保持點擊穿透。
+    var footerHitFrame: NSRect? {
+        guard !footerLabel.isHidden else { return nil }
+        return footerLabel.frame.insetBy(dx: -8, dy: -6)
     }
 
     override func layout() {
@@ -193,7 +216,9 @@ final class CardView: NSView {
         resultLabel.frame = NSRect(x: p, y: y, width: width, height: resultHeight)
         if footerHeight > 0 {
             y -= footerHeight
-            footerLabel.frame = NSRect(x: p, y: y, width: width, height: 12)
+            let footerFrame = NSRect(x: p, y: y, width: width, height: 12)
+            footerLabel.frame = footerFrame
+            footerButton.frame = footerFrame.insetBy(dx: -8, dy: -6)
         }
     }
 
@@ -244,10 +269,12 @@ final class OverlayPanel: NSPanel {
     private var hideWork: DispatchWorkItem?
     private var visibilityToken = 0
     private var currentDisplayMs = 10_000
+    private var hoverTimer: Timer?
 
     private(set) var lastContent: CardContent?
     private(set) var isPinned = false
     var onOpenDetails: (() -> Void)?
+    var onVisibilityChanged: ((Bool) -> Void)?
 
     init(store: SettingsStore) {
         self.store = store
@@ -262,7 +289,7 @@ final class OverlayPanel: NSPanel {
         isFloatingPanel = true
         level = .statusBar
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
-        ignoresMouseEvents = false
+        ignoresMouseEvents = true
         hasShadow = true
         isOpaque = false
         backgroundColor = .clear
@@ -271,8 +298,7 @@ final class OverlayPanel: NSPanel {
         becomesKeyOnlyIfNeeded = true
         animationBehavior = .none
         contentView = card
-        let click = NSClickGestureRecognizer(target: self, action: #selector(cardClicked))
-        card.addGestureRecognizer(click)
+        card.onFooterClick = { [weak self] in self?.cardClicked() }
     }
 
     override var canBecomeKey: Bool { false }
@@ -304,14 +330,19 @@ final class OverlayPanel: NSPanel {
         }
 
         currentDisplayMs = displayMs ?? store.value.displayMs
+        card.layoutSubtreeIfNeeded()
+        startHoverTimer()
+        updateMousePassthrough()
+        onVisibilityChanged?(true)
         if isPinned {
             card.setPinned(true)
-        } else {
+        } else if currentDisplayMs > 0 {
             scheduleHide(token: token, after: currentDisplayMs)
         }
     }
 
     private func scheduleHide(token: Int, after: Int) {
+        guard after > 0 else { return }
         hideWork?.cancel()
         let work = DispatchWorkItem { [weak self] in
             guard let self, token == self.visibilityToken, !self.isPinned else { return }
@@ -319,6 +350,31 @@ final class OverlayPanel: NSPanel {
         }
         hideWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(after), execute: work)
+    }
+
+    private func startHoverTimer() {
+        guard hoverTimer == nil else { return }
+        let timer = Timer(timeInterval: 0.08, repeats: true) { [weak self] _ in
+            self?.updateMousePassthrough()
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        hoverTimer = timer
+    }
+
+    private func stopHoverTimer() {
+        hoverTimer?.invalidate()
+        hoverTimer = nil
+    }
+
+    /// 卡片只讓 footer 擋滑鼠；其他區域把事件交還給下面的 App。
+    private func updateMousePassthrough() {
+        guard isVisible, let footer = card.footerHitFrame else {
+            ignoresMouseEvents = true
+            return
+        }
+        let windowRect = card.convert(footer, to: nil)
+        let screenRect = convertToScreen(windowRect)
+        ignoresMouseEvents = !screenRect.contains(NSEvent.mouseLocation)
     }
 
     func hideIfNotPinned() {
@@ -341,7 +397,19 @@ final class OverlayPanel: NSPanel {
         if value {
             hideWork?.cancel()
             hideWork = nil
-        } else if isVisible {
+            visibilityToken += 1
+            if isVisible {
+                alphaValue = 1
+                orderFrontRegardless()
+                NSAnimationContext.runAnimationGroup { context in
+                    context.duration = 0.08
+                    animator().alphaValue = 1
+                }
+                startHoverTimer()
+                updateMousePassthrough()
+                onVisibilityChanged?(true)
+            }
+        } else if isVisible, currentDisplayMs > 0 {
             visibilityToken += 1
             scheduleHide(token: visibilityToken, after: currentDisplayMs)
         }
@@ -355,16 +423,21 @@ final class OverlayPanel: NSPanel {
         visibilityToken += 1
         hideWork?.cancel()
         hideWork = nil
+        stopHoverTimer()
+        ignoresMouseEvents = true
         if isPinned {
             isPinned = false
             card.setPinned(false)
         }
         orderOut(nil)
+        onVisibilityChanged?(false)
     }
 
     private func fadeOut() {
         hideWork = nil
         visibilityToken += 1
+        stopHoverTimer()
+        ignoresMouseEvents = true
         let token = visibilityToken
         NSAnimationContext.runAnimationGroup { context in
             context.duration = 0.25
@@ -373,6 +446,7 @@ final class OverlayPanel: NSPanel {
             guard let self, token == self.visibilityToken else { return }
             self.orderOut(nil)
             self.alphaValue = 1
+            self.onVisibilityChanged?(false)
         }
     }
 

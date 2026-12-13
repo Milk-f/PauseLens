@@ -1,5 +1,9 @@
 import AppKit
 
+final class FirstMouseButton: NSButton {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
 final class ResultPanel: NSPanel {
     var onEscape: (() -> Void)?
 
@@ -16,13 +20,14 @@ final class ResultWindowController: NSWindowController {
     private let directionLabel = NSTextField(labelWithString: "")
     private let sourceLabel = NSTextField(wrappingLabelWithString: "")
     private var textView: NSTextView!
-    private let copyButton = NSButton(title: "複製全文", target: nil, action: nil)
-    private let pinButton = NSButton(title: "釘住", target: nil, action: nil)
-    private let closeButton = NSButton(title: "關閉", target: nil, action: nil)
+    private let copyButton = FirstMouseButton(title: "複製全文", target: nil, action: nil)
+    private let pinButton = FirstMouseButton(title: "釘住", target: nil, action: nil)
+    private let closeButton = FirstMouseButton(title: "關閉", target: nil, action: nil)
 
     private(set) var content: CardContent?
     private(set) var isPinned = false
     var onPinToggle: ((Bool) -> Void)?
+    var onEscape: (() -> Void)?
 
     init() {
         panel = ResultPanel(
@@ -37,7 +42,14 @@ final class ResultWindowController: NSWindowController {
         panel.isReleasedWhenClosed = false
         panel.hidesOnDeactivate = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        panel.onEscape = { [weak self] in self?.closePanel() }
+        panel.onEscape = { [weak self] in
+            guard let self else { return }
+            if let handler = self.onEscape {
+                handler()
+            } else {
+                self.closePanel()
+            }
+        }
         buildUI()
     }
 
@@ -54,6 +66,7 @@ final class ResultWindowController: NSWindowController {
         sourceLabel.textColor = .secondaryLabelColor
         sourceLabel.lineBreakMode = .byTruncatingTail
         sourceLabel.maximumNumberOfLines = 2
+        sourceLabel.cell?.truncatesLastVisibleLine = true
 
         let header = NSStackView(views: [directionLabel, sourceLabel])
         header.orientation = .vertical
@@ -120,16 +133,16 @@ final class ResultWindowController: NSWindowController {
         self.content = content
         directionLabel.stringValue = content.direction
         sourceLabel.stringValue = content.source
-        textView.string = content.copyText
+        // 全文視窗顯示 result（含「已截斷」提示）；複製仍用 copyText（乾淨譯文）。
+        textView.string = content.result
         textView.scrollRangeToVisible(NSRange(location: 0, length: 0))
         setPinned(pinned)
 
         if !panel.isVisible {
             panel.center()
         }
-        showWindow(nil)
-        panel.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
+        // 不啟動 App、不搶焦點；使用者點視窗後才成為 key window。
+        panel.orderFrontRegardless()
     }
 
     func setPinned(_ value: Bool) {
