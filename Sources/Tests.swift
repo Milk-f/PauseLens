@@ -148,6 +148,30 @@ func runSelfTest() -> Int32 {
     check("sanitize text keeps paragraphs", Translator.sanitize("Hello.\n\nWorld.", for: jaText)?.contains("\n") == true)
     check("traditional conversion", Translator.traditionalize("字体").contains("體"))
 
+    // F03：失去選取不影響結果落地，只影響顯示
+    var gate = TranslationGate()
+    let firstGeneration = gate.beginRequest()
+    check("gate stores active", gate.canStore(firstGeneration) && gate.canDisplay(firstGeneration))
+    gate.loseSelection()
+    check("gate stores after loss", gate.canStore(firstGeneration))
+    check("gate hides after loss", !gate.canDisplay(firstGeneration))
+    let secondGeneration = gate.beginRequest()
+    check("old generation cannot store", !gate.canStore(firstGeneration))
+    check("new generation can display", gate.canDisplay(secondGeneration))
+
+    // F04：token 預算與 finish_reason
+    check("word token budget", Translator.tokenBudget(for: enWord) == 60)
+    check("short text token budget", Translator.tokenBudget(for: jaText) == 600)
+    let longInput = SelectionInput(text: String(repeating: "字", count: 1000), sourceCode: "ja", targetCode: "zh-Hant", kind: .text)
+    check("1000 char budget", Translator.tokenBudget(for: longInput) == 2000)
+    let hugeInput = SelectionInput(text: String(repeating: "字", count: 5000), sourceCode: "ja", targetCode: "zh-Hant", kind: .text)
+    check("budget cap", Translator.tokenBudget(for: hugeInput) == 4096)
+    let finishJSON = Data("{\"choices\":[{\"message\":{\"content\":\"hello\"},\"finish_reason\":\"length\"}]}".utf8)
+    check("finish reason length", Translator.contentResponse(from: finishJSON)?.finishReason == "length")
+    check("finish reason text", Translator.contentResponse(from: finishJSON)?.text == "hello")
+    let longSanitizeText = String(repeating: "字", count: 2000)
+    check("sanitize does not hard-cut 1600", Translator.sanitize(longSanitizeText, for: jaText)?.count == 2000)
+
     // 設定夾制
     var settings = AppSettings()
     settings.debounceMs = 50

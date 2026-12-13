@@ -8,6 +8,8 @@
 - **句子／段落**：`It was thoughtful of you...` → `你先哄他們入睡，真是細心。`
 - **多語言**：`ありがとう` → `謝謝`、`감사합니다` → `謝謝`、`спасибо` → `謝謝`、`สวัสดี` → `你好`、`Дякую` → `謝謝`
 - **正確性**：繁體轉換只在模型真的輸出簡體時觸發，`干擾` 不再被改成 `乾擾`
+- **結果不丟**：失去選取只收起浮層，已完成的譯文仍保存，選單「顯示上次結果」可叫回
+- **長文完整**：1000 字長文依長度給 token 預算；`finish_reason=length` 會自動加倍重試，仍截斷才提示且不寫快取
 - 不需要選擇「哪個 App」；也不用每句按快捷鍵
 
 ![主視窗](docs/control-window.png)
@@ -33,7 +35,7 @@
 - 主視窗／Dock／選單列三種入口
 - API Key 存 macOS Keychain；模型／API URL 可直接在設定改
 - 密碼欄位自動忽略；不記錄鍵盤、不截圖
-- 102 項純函式 self-test；無第三方依賴、無遙測
+- 114 項純函式 self-test；無第三方依賴、無遙測
 
 ## 系統需求
 
@@ -44,7 +46,7 @@
 
 ## 安裝（一般使用者）
 
-1. 到 [Releases](https://github.com/Milk-f/WordLens/releases/latest) 下載 `WordLens-1.2.1.dmg`（推薦）或 `WordLens-1.2.1-universal.zip`。
+1. 到 [Releases](https://github.com/Milk-f/WordLens/releases/latest) 下載 `WordLens-1.2.2.dmg`（推薦）或 `WordLens-1.2.2-universal.zip`。
 2. 打開 DMG，把 **WordLens** 拖進 `Applications`。
    - 用 zip 的話：解壓後把 `WordLens.app` 拖進 `Applications`。
 3. 到 `Applications`，**右鍵 WordLens → 打開**（第一次 Gatekeeper 會攔，按「打開」）。
@@ -162,7 +164,7 @@ open /Applications/WordLens.app
 ## 命令列
 
 ```bash
-# 純函式測試（102 項）
+# 純函式測試（114 項）
 dist/WordLens.app/Contents/MacOS/WordLens --selftest
 
 # 直接翻譯（會呼叫 API）
@@ -236,7 +238,7 @@ WordLens/
 |---|---|
 | 安裝後第一次打不開 | 到 `Applications` 右鍵 WordLens → 打開（Gatekeeper）；只需一次 |
 | 選字後完全沒反應 | 主視窗看權限是否已授權；看 `~/Library/Logs/WordLens/wordlens.log` |
-| 日文／韓文／俄文／泰文 | 1.2.1 起會自動偵測並翻成繁中；若仍無反應，回報 App 名稱與選取文字 |
+| 日文／韓文／俄文／泰文 | 1.2.2 起會自動偵測並翻成繁中；若仍無反應，回報 App 名稱與選取文字 |
 | 某個 App 選字沒反應 | 該 App 可能不提供 AX 選取文字（部分 Electron／遠端桌面）；不會用 Cmd+C 模擬，避免碰到密碼 |
 | 密碼欄位 | 已自動忽略；不會翻譯 |
 | 選取超過 1000 字 | 不會送出；請縮短選取 |

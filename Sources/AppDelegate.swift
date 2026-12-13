@@ -10,12 +10,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Select
     private var mainWindow: MainWindowController!
     private var settingsWindow: SettingsWindowController!
 
-    private var requestGeneration = 0
+    private var gate = TranslationGate()
     private var lastErrorAt: Date?
     private var lastTranslation: (source: String, result: String, direction: String, kind: SelectionKind)?
 
     private var appVersion: String {
-        (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "1.2.1"
+        (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "1.2.2"
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -279,7 +279,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Select
     }
 
     func settingsChanged() {
-        if !store.value.enabled { overlay.hideNow() }
+        if !store.value.enabled {
+            gate.loseSelection()
+            overlay.hideNow()
+        }
         watcher.restart()
         mainWindow?.refresh()
         settingsWindow?.refresh()
@@ -293,8 +296,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Select
             return
         }
 
-        requestGeneration += 1
-        let generation = requestGeneration
+        let generation = gate.beginRequest()
         let direction = input.directionLabel
 
         overlay.show(
@@ -315,11 +317,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Select
 
         translator.translate(input: input, context: context) { [weak self] result in
             DispatchQueue.main.async {
-                guard let self, generation == self.requestGeneration else { return }
+                guard let self else { return }
+                let latest = self.gate.canStore(generation)
                 switch result {
                 case .success(let text):
-                    self.lastErrorAt = nil
-                    self.lastTranslation = (input.text, text, direction, input.kind)
+                    // F03：即使選取已消失，結果仍要落地，只有浮層顯示受 gate 控制。
+                    if latest {
+                        self.lastErrorAt = nil
+                        self.lastTranslation = (input.text, text, direction, input.kind)
+                    }
+                    guard self.gate.canDisplay(generation) else {
+                        Log.shared.write("result saved without overlay \(input.kind.rawValue) latest=\(latest) len=\(text.count)")
+                        return
+                    }
                     self.overlay.show(
                         content: CardContent(
                             direction: direction,
@@ -330,12 +340,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Select
                         )
                     )
                 case .failure(let error):
-                    self.lastErrorAt = Date()
-                    if input.isWord {
-                        Log.shared.write("translate failed word=\(input.text) error=\(error.localizedDescription)")
-                    } else {
-                        Log.shared.write("translate failed kind=text error=\(error.localizedDescription)")
-                    }
+                    if latest { self.lastErrorAt = Date() }
+                    guard self.gate.canDisplay(generation) else { return }
+                    Log.shared.write("translate failed \(input.kind.rawValue) error=\(error.localizedDescription)")
                     self.overlay.show(
                         content: CardContent(
                             direction: direction,
@@ -358,7 +365,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Select
     }
 
     func selectionWatcherDidLoseSelection(_ watcher: SelectionWatcher) {
-        requestGeneration += 1
+        // F03：失去選取只收起浮層，不作廢進行中的請求，也不丟棄結果。
+        gate.loseSelection()
         overlay.hideNow()
     }
 }

@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.2.2 — 2026-12-13
+
+### F03：失去選取不再丟結果
+- `TranslationGate` 把「請求世代」與「選取是否仍在」分開
+- 失去選取只 `hideNow()`，不再作廢進行中的請求
+- 成功結果一律寫入 `lastTranslation`；只有浮層顯示受 gate 控制
+- 選單「顯示上次結果」可叫回；日誌新增 `result saved without overlay`
+
+### F04：長段落截斷與快取污染
+- `max_tokens` 依輸入長度估算：`max(600, min(4096, 字數 × 2))`
+- 讀取 `finish_reason`；`length` 時自動加倍預算重試一次（上限 4096）
+- 仍截斷只在卡片加「（譯文過長，已截斷）」提示，**不寫入快取**
+- 移除 `1600` 字硬切；990 字實測輸出 4207 字完整、無「…」
+- 新增 `TranslationGate`、token 預算、`finish_reason`、長文 sanitize 測試（114 項）
+
 ## 1.2.1 — 2026-12-13
 
 ### P0 正確性

@@ -69,12 +69,19 @@ final class Translator {
 
         let messages = Self.messages(for: input, context: effectiveContext)
 
-        func send(_ messages: [[String: String]], attempt: Int) {
+        func send(_ messages: [[String: String]], attempt: Int, lengthRetry: Bool = false) {
+            let budget: Int
+            if input.isWord {
+                budget = attempt > 0 ? 100 : 60
+            } else {
+                let base = Self.tokenBudget(for: input)
+                budget = lengthRetry ? min(4096, base * 2) : base
+            }
             let body: [String: Any] = [
                 "model": settings.model,
                 "messages": messages,
                 "temperature": 0.2,
-                "max_tokens": input.isWord ? (attempt > 0 ? 100 : 60) : 600,
+                "max_tokens": budget,
                 "stream": false
             ]
             guard let httpBody = try? JSONSerialization.data(withJSONObject: body) else {
@@ -121,10 +128,21 @@ final class Translator {
                     return
                 }
 
-                guard let content = Self.content(from: data),
-                      let cleaned = Self.sanitize(content, for: input, convert: settings.convertToTraditional) else {
+                guard let response = Self.contentResponse(from: data),
+                      let cleaned = Self.sanitize(response.text, for: input, convert: settings.convertToTraditional) else {
                     Log.shared.write("API bad response kind=\(input.kind.rawValue) \(elapsed)ms")
                     completion(.failure(.badResponse))
+                    return
+                }
+
+                let truncated = response.finishReason == "length"
+                if truncated {
+                    Log.shared.write("API truncated kind=\(input.kind.rawValue) len=\(input.text.count) budget=\(budget)")
+                }
+
+                // F04：長文先自動加倍預算重試一次；仍截斷才顯示提示，且決不寫入快取。
+                if truncated, !lengthRetry, !input.isWord, budget < 4096 {
+                    send(messages, attempt: attempt, lengthRetry: true)
                     return
                 }
 
@@ -142,13 +160,19 @@ final class Translator {
                     return
                 }
 
-                self.storeCache(cacheKey, cleaned)
-                if input.isWord {
-                    Log.shared.write("API ok word=\(input.text) result=\(cleaned) \(elapsed)ms")
-                } else {
-                    Log.shared.write("API ok kind=text resultLen=\(cleaned.count) \(elapsed)ms")
+                if !truncated {
+                    self.storeCache(cacheKey, cleaned)
                 }
-                completion(.success(cleaned))
+                var output = cleaned
+                if truncated {
+                    output += "\n\n（譯文過長，已截斷）"
+                }
+                if input.isWord {
+                    Log.shared.write("API ok word=\(input.text) result=\(cleaned) truncated=\(truncated) \(elapsed)ms")
+                } else {
+                    Log.shared.write("API ok kind=text resultLen=\(cleaned.count) truncated=\(truncated) \(elapsed)ms")
+                }
+                completion(.success(output))
             }.resume()
         }
 
@@ -210,16 +234,27 @@ final class Translator {
 
     // MARK: - 回應處理
 
-    static func content(from data: Data?) -> String? {
+    static func contentResponse(from data: Data?) -> (text: String, finishReason: String?)? {
         guard let data,
               let object = try? JSONSerialization.jsonObject(with: data),
               let root = object as? [String: Any],
               let choices = root["choices"] as? [[String: Any]],
-              let message = choices.first?["message"] as? [String: Any],
+              let first = choices.first,
+              let message = first["message"] as? [String: Any],
               let content = message["content"] as? String else {
             return nil
         }
-        return content
+        return (content, first["finish_reason"] as? String)
+    }
+
+    static func content(from data: Data?) -> String? {
+        contentResponse(from: data)?.text
+    }
+
+    /// 文字輸入依長度估 token 預算；1000 字 → 2000（必要時再翻倍重試）。
+    static func tokenBudget(for input: SelectionInput) -> Int {
+        if input.isWord { return 60 }
+        return max(600, min(4096, Int(Double(input.text.count) * 2.0)))
     }
 
     static func sanitize(_ raw: String, for input: SelectionInput, convert: Bool = true) -> String? {
@@ -304,9 +339,6 @@ final class Translator {
 
         if convert, LanguageCatalog.isChinese(input.targetCode), shouldConvert(s) {
             s = traditionalize(s)
-        }
-        if s.count > 1600 {
-            s = String(s.prefix(1600)) + "…"
         }
         return s
     }
