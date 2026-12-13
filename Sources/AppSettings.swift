@@ -5,7 +5,6 @@ struct AppSettings: Codable {
     var debounceMs: Int = 3000
     var displayMs: Int = 10000
     var pollMs: Int = 400
-    var scope: String = "textedit"          // "textedit" | "all"
     var useContext: Bool = true
     var contextChars: Int = 320
     var maxWordLength: Int = 32
@@ -19,7 +18,7 @@ struct AppSettings: Codable {
     init() {}
 
     enum CodingKeys: String, CodingKey {
-        case enabled, debounceMs, displayMs, pollMs, scope, useContext, contextChars
+        case enabled, debounceMs, displayMs, pollMs, useContext, contextChars
         case maxWordLength, convertToTraditional, margin, maxWidth, baseURL, model, apiKeyName
     }
 
@@ -30,7 +29,6 @@ struct AppSettings: Codable {
         debounceMs = try c.decodeIfPresent(Int.self, forKey: .debounceMs) ?? d.debounceMs
         displayMs = try c.decodeIfPresent(Int.self, forKey: .displayMs) ?? d.displayMs
         pollMs = try c.decodeIfPresent(Int.self, forKey: .pollMs) ?? d.pollMs
-        scope = try c.decodeIfPresent(String.self, forKey: .scope) ?? d.scope
         useContext = try c.decodeIfPresent(Bool.self, forKey: .useContext) ?? d.useContext
         contextChars = try c.decodeIfPresent(Int.self, forKey: .contextChars) ?? d.contextChars
         maxWordLength = try c.decodeIfPresent(Int.self, forKey: .maxWordLength) ?? d.maxWordLength
@@ -50,7 +48,6 @@ struct AppSettings: Codable {
         maxWordLength = min(max(maxWordLength, 8), 64)
         margin = min(max(margin, 0), 200)
         maxWidth = min(max(maxWidth, 240), 900)
-        if scope != "all" { scope = "textedit" }
         if baseURL.isEmpty { baseURL = "https://api.deepseek.com" }
         while baseURL.hasSuffix("/") { baseURL.removeLast() }
         if model.isEmpty { model = "deepseek-chat" }
@@ -92,7 +89,7 @@ struct AppSettings: Codable {
     func debugSummary() -> String {
         """
         enabled=\(enabled) debounceMs=\(debounceMs) displayMs=\(displayMs) pollMs=\(pollMs)
-        scope=\(scope) useContext=\(useContext) contextChars=\(contextChars) maxWordLength=\(maxWordLength)
+        useContext=\(useContext) contextChars=\(contextChars) maxWordLength=\(maxWordLength)
         convertToTraditional=\(convertToTraditional) margin=\(margin) maxWidth=\(maxWidth)
         baseURL=\(baseURL) model=\(model) apiKeyName=\(apiKeyName)
         """

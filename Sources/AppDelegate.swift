@@ -1,20 +1,21 @@
 import AppKit
 import ApplicationServices
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, SelectionWatcherDelegate, ControlWindowActions {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, SelectionWatcherDelegate, AppWindowActions {
     private let store = SettingsStore()
     private var statusItem: NSStatusItem!
     private var overlay: OverlayPanel!
     private var watcher: SelectionWatcher!
     private var translator: Translator!
-    private var controlWindow: ControlWindowController!
+    private var mainWindow: MainWindowController!
+    private var settingsWindow: SettingsWindowController!
 
     private var requestGeneration = 0
     private var lastErrorAt: Date?
-    private var lastTranslation: (source: String, result: String, direction: String)?
+    private var lastTranslation: (source: String, result: String, direction: String, kind: SelectionKind)?
 
     private var appVersion: String {
-        (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "1.0.0"
+        (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "1.1.0"
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -29,9 +30,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Select
         setupStatusItem()
         watcher.start()
 
-        controlWindow = ControlWindowController(store: store)
-        controlWindow.actions = self
-        controlWindow.show()
+        mainWindow = MainWindowController(store: store)
+        mainWindow.actions = self
+        settingsWindow = SettingsWindowController(store: store)
+        settingsWindow.actions = self
+        mainWindow.show()
 
         Log.shared.write("app launched version=\(appVersion)")
 
@@ -40,12 +43,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Select
             guard !AXIsProcessTrusted() else { return }
             let granted = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
             Log.shared.write("auto accessibility prompt returned=\(granted) after=\(AXIsProcessTrusted())")
-            self.controlWindow?.refresh()
+            self.mainWindow?.refresh()
+            self.settingsWindow?.refresh()
         }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        controlWindow?.show()
+        mainWindow?.show()
         return true
     }
 
@@ -90,41 +94,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Select
         let windowItem = NSMenuItem()
         mainMenu.addItem(windowItem)
         let windowMenu = NSMenu(title: "視窗")
-        windowMenu.addItem(withTitle: "主視窗", action: #selector(showControlWindow(_:)), keyEquivalent: "0").target = self
+        windowMenu.addItem(withTitle: "主視窗", action: #selector(showMainWindow(_:)), keyEquivalent: "0").target = self
+        windowMenu.addItem(withTitle: "設定", action: #selector(showSettingsWindow(_:)), keyEquivalent: ",").target = self
         windowMenu.addItem(withTitle: "關閉", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         windowItem.submenu = windowMenu
 
         NSApp.mainMenu = mainMenu
     }
 
-    // MARK: - 選單
+    // MARK: - 選單列
 
     private func setupStatusItem() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = statusItem.button {
             button.title = "譯"
             button.font = NSFont.systemFont(ofSize: 15, weight: .semibold)
-            button.toolTip = "單詞鏡 WordLens — TextEdit 選字翻譯"
+            button.toolTip = "單詞鏡 WordLens — 任何 App 選字翻譯"
         }
         let menu = NSMenu()
         menu.delegate = self
         statusItem.menu = menu
-
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
-            guard let self, let button = self.statusItem.button else {
-                Log.shared.write("statusItem button nil")
-                return
-            }
-            let frame = button.window?.frame ?? .zero
-            Log.shared.write("statusItem visible=\(self.statusItem.isVisible) frame=\(frame) title=\(button.title) appActive=\(NSApp.isActive)")
-        }
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         let s = store.value
 
-        menu.addItem(item("開啟主視窗", #selector(showControlWindow(_:))))
+        menu.addItem(item("開啟主視窗", #selector(showMainWindow(_:))))
+        menu.addItem(item("設定…", #selector(showSettingsWindow(_:))))
         menu.addItem(.separator())
         menu.addItem(item(s.enabled ? "✅ 啟用" : "⏸ 已暫停", #selector(toggleEnabled(_:))))
         menu.addItem(item("⚡ 立即翻譯目前選取", #selector(translateNow(_:))))
@@ -133,42 +130,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Select
         menu.addItem(last)
         menu.addItem(.separator())
 
-        let debounce = NSMenuItem(title: "觸發延遲", action: nil, keyEquivalent: "")
-        debounce.submenu = numericSubmenu(
-            entries: [(2000, "2 秒"), (3000, "3 秒"), (5000, "5 秒")],
-            selected: s.debounceMs,
-            action: #selector(setDebounce(_:))
-        )
-        menu.addItem(debounce)
-
-        let display = NSMenuItem(title: "顯示時間", action: nil, keyEquivalent: "")
-        display.submenu = numericSubmenu(
-            entries: [(6000, "6 秒"), (10000, "10 秒"), (20000, "20 秒")],
-            selected: s.displayMs,
-            action: #selector(setDisplay(_:))
-        )
-        menu.addItem(display)
-
-        let scopeMenu = NSMenu()
-        for (tag, title) in [(0, "只限 TextEdit（推薦）"), (1, "所有 App")] {
-            let scopeItem = NSMenuItem(title: title, action: #selector(setScope(_:)), keyEquivalent: "")
-            scopeItem.tag = tag
-            scopeItem.target = self
-            let isSelected = (tag == 0 && s.scope != "all") || (tag == 1 && s.scope == "all")
-            scopeItem.state = isSelected ? .on : .off
-            scopeMenu.addItem(scopeItem)
-        }
-        let scope = NSMenuItem(title: "翻譯範圍", action: nil, keyEquivalent: "")
-        scope.submenu = scopeMenu
-        menu.addItem(scope)
-
-        menu.addItem(item("英翻中上下文：\(s.useContext ? "開" : "關")", #selector(toggleContext(_:))))
-        menu.addItem(.separator())
-
         let trusted = AXIsProcessTrusted()
         let permission = NSMenuItem(
-            title: trusted ? "輔助使用權限：已授權" : "輔助使用權限：未授權（點擊開啟設定）",
-            action: trusted ? nil : #selector(openAccessibility(_:)),
+            title: trusted ? "輔助使用權限：已授權" : "輔助使用權限：未授權（點擊要求）",
+            action: #selector(permissionMenuAction(_:)),
             keyEquivalent: ""
         )
         permission.target = self
@@ -197,24 +162,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Select
         return item
     }
 
-    private func numericSubmenu(entries: [(Int, String)], selected: Int, action: Selector) -> NSMenu {
-        let menu = NSMenu()
-        for (tag, title) in entries {
-            let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
-            item.tag = tag
-            item.target = self
-            item.state = tag == selected ? .on : .off
-            menu.addItem(item)
-        }
-        return menu
-    }
-
     // MARK: - 選單動作
 
     @objc private func toggleEnabled(_ sender: Any?) {
         store.update { $0.enabled.toggle() }
         if !store.value.enabled { overlay.hideNow() }
         watcher.restart()
+        mainWindow?.refresh()
         Log.shared.write("enabled=\(store.value.enabled)")
     }
 
@@ -222,54 +176,55 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Select
         translateCurrentSelection()
     }
 
-    private func translateCurrentSelection() {
-        if let (word, context) = watcher.captureNow() {
-            performTranslation(word: word, context: context, manual: true)
+    func translateCurrentSelection() {
+        if let (input, context) = watcher.captureNow() {
+            performTranslation(input: input, context: context, manual: true)
             return
         }
         NSSound.beep()
         overlay.show(
             content: CardContent(
                 direction: "提示",
-                source: "請先在 TextEdit 選取一個單詞",
-                result: "句子、數字或網址不會被翻譯",
-                state: .error
+                source: "請先在任何 App 選取文字",
+                result: "句子、段落都可以翻譯",
+                state: .error,
+                kind: .text
             ),
             displayMs: 4000
         )
     }
 
-    @objc private func showControlWindow(_ sender: Any?) {
-        controlWindow?.show()
+    @objc private func showMainWindow(_ sender: Any?) {
+        mainWindow?.show()
+    }
+
+    @objc private func showSettingsWindow(_ sender: Any?) {
+        showSettings(tab: .general)
+    }
+
+    func showSettings(tab: SettingsTab) {
+        settingsWindow?.show(tab: tab)
     }
 
     @objc private func showLast(_ sender: Any?) {
         guard let last = lastTranslation else { return }
         overlay.show(
-            content: CardContent(direction: last.direction, source: last.source, result: last.result, state: .success)
+            content: CardContent(
+                direction: last.direction,
+                source: last.source,
+                result: last.result,
+                state: .success,
+                kind: last.kind
+            )
         )
     }
 
-    @objc private func setDebounce(_ sender: NSMenuItem) {
-        store.update { $0.debounceMs = sender.tag }
-        watcher.restart()
-    }
-
-    @objc private func setDisplay(_ sender: NSMenuItem) {
-        store.update { $0.displayMs = sender.tag }
-    }
-
-    @objc private func setScope(_ sender: NSMenuItem) {
-        store.update { $0.scope = sender.tag == 0 ? "textedit" : "all" }
-        watcher.restart()
-    }
-
-    @objc private func toggleContext(_ sender: Any?) {
-        store.update { $0.useContext.toggle() }
-    }
-
-    @objc private func openAccessibility(_ sender: Any?) {
-        requestAccessibility()
+    @objc private func permissionMenuAction(_ sender: Any?) {
+        if AXIsProcessTrusted() {
+            showSettings(tab: .permission)
+        } else {
+            requestAccessibility()
+        }
     }
 
     @objc private func runDiagnostics(_ sender: Any?) {
@@ -284,8 +239,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Select
         let alert = NSAlert()
         alert.messageText = "單詞鏡 WordLens \(appVersion)"
         alert.informativeText = """
-        在 TextEdit 選取單詞，停止 3 秒後在螢幕左上角顯示 AI 翻譯。
-        中→英不參考上下文；英→中會結合所在句子。
+        在任何 App 選取文字，停手 2 秒，螢幕左上角顯示 AI 翻譯。
+        單詞用詞典格式；句子／段落用整段翻譯。
 
         設定檔：~/Library/Application Support/WordLens/config.json
         日誌：~/Library/Logs/WordLens/
@@ -299,51 +254,40 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Select
         NSApp.terminate(nil)
     }
 
-    // MARK: - 主視窗按鈕
+    // MARK: - AppWindowActions
 
-    func controlRequestAccessibility() {
-        requestAccessibility()
-        controlWindow?.refresh()
-    }
-
-    func controlOpenAccessibilitySettings() {
-        openAccessibilitySettings()
-    }
-
-    func controlTranslateNow() {
-        translateCurrentSelection()
-    }
-
-    func controlOpenLogs() {
-        NSWorkspace.shared.open(Log.shared.directoryURL)
-    }
-
-    func controlRunDiagnostics() {
-        Diagnostics.writeAndReveal(store: store)
-    }
-
-    func controlSettingsChanged() {
-        if !store.value.enabled { overlay.hideNow() }
-        watcher.restart()
-        controlWindow?.refresh()
-    }
-
-    private func requestAccessibility() {
+    func requestAccessibility() {
         let before = AXIsProcessTrusted()
         let granted = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
         Log.shared.write("accessibility prompt before=\(before) returned=\(granted) after=\(AXIsProcessTrusted())")
-        controlWindow?.refresh()
+        mainWindow?.refresh()
+        settingsWindow?.refresh()
     }
 
-    private func openAccessibilitySettings() {
+    func openAccessibilitySettings() {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
             NSWorkspace.shared.open(url)
         }
     }
 
+    func openLogs() {
+        NSWorkspace.shared.open(Log.shared.directoryURL)
+    }
+
+    func runDiagnostics() {
+        Diagnostics.writeAndReveal(store: store)
+    }
+
+    func settingsChanged() {
+        if !store.value.enabled { overlay.hideNow() }
+        watcher.restart()
+        mainWindow?.refresh()
+        settingsWindow?.refresh()
+    }
+
     // MARK: - 翻譯流程
 
-    private func performTranslation(word: ValidatedWord, context: String?, manual: Bool) {
+    private func performTranslation(input: SelectionInput, context: String?, manual: Bool) {
         if !manual, let last = lastErrorAt, Date().timeIntervalSince(last) < 20 {
             Log.shared.write("auto translate skipped (backoff)")
             return
@@ -351,33 +295,54 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Select
 
         requestGeneration += 1
         let generation = requestGeneration
-        let direction = word.language.directionLabel
+        let direction = input.directionLabel
 
         overlay.show(
-            content: CardContent(direction: direction, source: word.text, result: "查詢中…", state: .loading),
+            content: CardContent(
+                direction: direction,
+                source: input.text,
+                result: "翻譯中…",
+                state: .loading,
+                kind: input.kind
+            ),
             displayMs: 30000
         )
-        Log.shared.write("translate display direction=\(direction) word=\(word.text)")
+        if input.isWord {
+            Log.shared.write("translate display kind=word direction=\(direction) word=\(input.text)")
+        } else {
+            Log.shared.write("translate display kind=text direction=\(direction) len=\(input.text.count)")
+        }
 
-        translator.translate(text: word.text, language: word.language, context: context) { [weak self] result in
+        translator.translate(input: input, context: context) { [weak self] result in
             DispatchQueue.main.async {
                 guard let self, generation == self.requestGeneration else { return }
                 switch result {
                 case .success(let text):
                     self.lastErrorAt = nil
-                    self.lastTranslation = (word.text, text, direction)
-                    self.overlay.show(
-                        content: CardContent(direction: direction, source: word.text, result: text, state: .success)
-                    )
-                case .failure(let error):
-                    self.lastErrorAt = Date()
-                    Log.shared.write("translate failed word=\(word.text) error=\(error.localizedDescription)")
+                    self.lastTranslation = (input.text, text, direction, input.kind)
                     self.overlay.show(
                         content: CardContent(
                             direction: direction,
-                            source: word.text,
+                            source: input.text,
+                            result: text,
+                            state: .success,
+                            kind: input.kind
+                        )
+                    )
+                case .failure(let error):
+                    self.lastErrorAt = Date()
+                    if input.isWord {
+                        Log.shared.write("translate failed word=\(input.text) error=\(error.localizedDescription)")
+                    } else {
+                        Log.shared.write("translate failed kind=text error=\(error.localizedDescription)")
+                    }
+                    self.overlay.show(
+                        content: CardContent(
+                            direction: direction,
+                            source: input.text,
                             result: error.localizedDescription,
-                            state: .error
+                            state: .error,
+                            kind: input.kind
                         ),
                         displayMs: 5000
                     )
@@ -388,8 +353,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Select
 
     // MARK: - SelectionWatcherDelegate
 
-    func selectionWatcher(_ watcher: SelectionWatcher, didCapture word: ValidatedWord, context: String?) {
-        performTranslation(word: word, context: context, manual: false)
+    func selectionWatcher(_ watcher: SelectionWatcher, didCapture input: SelectionInput, context: String?) {
+        performTranslation(input: input, context: context, manual: false)
     }
 
     func selectionWatcherDidLoseSelection(_ watcher: SelectionWatcher) {

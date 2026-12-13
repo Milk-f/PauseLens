@@ -11,6 +11,15 @@ struct CardContent {
     let source: String
     let result: String
     let state: CardState
+    let kind: SelectionKind
+
+    init(direction: String, source: String, result: String, state: CardState, kind: SelectionKind = .word) {
+        self.direction = direction
+        self.source = source
+        self.result = result
+        self.state = state
+        self.kind = kind
+    }
 }
 
 final class CardView: NSView {
@@ -68,6 +77,8 @@ final class CardView: NSView {
         sourceLabel.textColor = NSColor.white.withAlphaComponent(0.92)
         sourceLabel.lineBreakMode = .byTruncatingTail
         sourceLabel.maximumNumberOfLines = 1
+        sourceLabel.cell?.wraps = true
+        sourceLabel.cell?.isScrollable = false
 
         resultLabel.font = .systemFont(ofSize: 23, weight: .medium)
         resultLabel.textColor = .white
@@ -85,17 +96,28 @@ final class CardView: NSView {
         directionLabel.stringValue = content.direction
         sourceLabel.stringValue = content.source
         resultLabel.stringValue = content.result
+
+        let isText = content.kind == .text
+        sourceLabel.font = isText
+            ? .systemFont(ofSize: 13, weight: .regular)
+            : .systemFont(ofSize: 20, weight: .semibold)
+        sourceLabel.textColor = isText
+            ? NSColor.white.withAlphaComponent(0.65)
+            : NSColor.white.withAlphaComponent(0.92)
+        sourceLabel.maximumNumberOfLines = isText ? 2 : 1
+
         switch content.state {
         case .loading:
-            resultLabel.font = .systemFont(ofSize: 18, weight: .regular)
+            resultLabel.font = .systemFont(ofSize: isText ? 15 : 18, weight: .regular)
             resultLabel.textColor = NSColor.white.withAlphaComponent(0.7)
         case .success:
-            resultLabel.font = .systemFont(ofSize: 23, weight: .medium)
+            resultLabel.font = .systemFont(ofSize: isText ? 18 : 23, weight: .medium)
             resultLabel.textColor = .white
         case .error:
-            resultLabel.font = .systemFont(ofSize: 16, weight: .medium)
+            resultLabel.font = .systemFont(ofSize: 15, weight: .medium)
             resultLabel.textColor = .systemOrange
         }
+        resultLabel.maximumNumberOfLines = isText ? 6 : 3
         needsLayout = true
     }
 
@@ -111,8 +133,10 @@ final class CardView: NSView {
 
         y -= 12
         directionLabel.frame = NSRect(x: p, y: y, width: width, height: 12)
-        y -= 4 + 24
-        sourceLabel.frame = NSRect(x: p, y: y, width: width, height: 24)
+        y -= 4
+        let (_, sourceHeight) = measureSource()
+        y -= sourceHeight
+        sourceLabel.frame = NSRect(x: p, y: y, width: width, height: sourceHeight)
         y -= 6
         let (_, resultHeight) = measureResult()
         y -= resultHeight
@@ -121,15 +145,27 @@ final class CardView: NSView {
 
     func measure() -> NSSize {
         let (resultWidth, resultHeight) = measureResult()
+        let (sourceWidth, sourceHeight) = measureSource()
         let directionWidth = ceil(directionLabel.intrinsicContentSize.width)
-        let sourceWidth = ceil(sourceLabel.intrinsicContentSize.width)
         let contentWidth = max(directionWidth, max(sourceWidth, resultWidth))
         let width = min(maxWidth, max(Self.minWidth, contentWidth + Self.padding * 2))
-        let height = Self.padding + 12 + 4 + 24 + 6 + resultHeight + Self.padding
-        if ProcessInfo.processInfo.environment["WORDLENS_DEBUG_SIZE"] == "1" {
-            print("DEBUG dir=\(directionLabel.intrinsicContentSize) src=\(sourceLabel.intrinsicContentSize) result=(\(resultWidth),\(resultHeight)) content=\(contentWidth) size=(\(width),\(height)) font=\(String(describing: resultLabel.font))")
-        }
+        let height = Self.padding + 12 + 4 + sourceHeight + 6 + resultHeight + Self.padding
         return NSSize(width: ceil(width), height: ceil(height))
+    }
+
+    private func measureSource() -> (CGFloat, CGFloat) {
+        let textWidth = maxWidth - Self.padding * 2
+        let font = sourceLabel.font ?? NSFont.systemFont(ofSize: 20, weight: .semibold)
+        let attributed = NSAttributedString(string: sourceLabel.stringValue, attributes: [.font: font])
+        let bounds = attributed.boundingRect(
+            with: NSSize(width: textWidth, height: .greatestFiniteMagnitude),
+            options: [.usesLineFragmentOrigin, .usesFontLeading]
+        )
+        let lineHeight = font.boundingRectForFont.height
+        let maxLines = max(1, sourceLabel.maximumNumberOfLines)
+        let height = min(ceil(bounds.height) + 2, ceil(lineHeight * CGFloat(maxLines)) + 2)
+        let width = min(textWidth, ceil(bounds.width) + 2)
+        return (max(1, width), max(ceil(lineHeight), height))
     }
 
     private func measureResult() -> (CGFloat, CGFloat) {
@@ -141,7 +177,8 @@ final class CardView: NSView {
             options: [.usesLineFragmentOrigin, .usesFontLeading]
         )
         let lineHeight = font.boundingRectForFont.height
-        let height = min(ceil(bounds.height) + 2, ceil(lineHeight * 3) + 2)
+        let maxLines = max(1, resultLabel.maximumNumberOfLines)
+        let height = min(ceil(bounds.height) + 2, ceil(lineHeight * CGFloat(maxLines)) + 2)
         let width = min(textWidth, ceil(bounds.width) + 2)
         return (max(1, width), max(ceil(lineHeight), height))
     }

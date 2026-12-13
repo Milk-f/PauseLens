@@ -33,26 +33,24 @@ final class Translator {
     init(store: SettingsStore) {
         self.store = store
         let config = URLSessionConfiguration.ephemeral
-        config.timeoutIntervalForRequest = 10
-        config.timeoutIntervalForResource = 15
+        config.timeoutIntervalForRequest = 12
+        config.timeoutIntervalForResource = 20
         config.waitsForConnectivity = false
         config.httpAdditionalHeaders = ["Accept": "application/json"]
         session = URLSession(configuration: config)
     }
 
-    func translate(text: String,
-                   language: WordLanguage,
+    func translate(input: SelectionInput,
                    context: String?,
                    completion: @escaping (Result<String, TranslationError>) -> Void) {
         let settings = store.value
-        let word = ValidatedWord(text: text, language: language)
-        let effectiveContext = language == .en && settings.useContext
+        let effectiveContext = input.isWord && input.language == .en && settings.useContext
             ? context?.trimmingCharacters(in: .whitespacesAndNewlines)
             : nil
-        let cacheKey = Self.cacheKey(word: word, context: effectiveContext)
+        let cacheKey = Self.cacheKey(input: input, context: effectiveContext)
 
         if let hit = cached(cacheKey) {
-            Log.shared.write("cache hit lang=\(language.rawValue) word=\(text)")
+            Log.shared.write("cache hit kind=\(input.kind.rawValue) lang=\(input.language.rawValue) len=\(input.text.count)")
             completion(.success(hit))
             return
         }
@@ -70,9 +68,9 @@ final class Translator {
 
         let body: [String: Any] = [
             "model": settings.model,
-            "messages": Self.messages(for: word, context: effectiveContext),
+            "messages": Self.messages(for: input, context: effectiveContext),
             "temperature": 0.2,
-            "max_tokens": 60,
+            "max_tokens": input.isWord ? 60 : 600,
             "stream": false
         ]
         guard let httpBody = try? JSONSerialization.data(withJSONObject: body) else {
@@ -82,12 +80,13 @@ final class Translator {
 
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
-        request.timeoutInterval = 10
+        request.timeoutInterval = 12
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
         request.httpBody = httpBody
 
-        Log.shared.write("API request lang=\(language.rawValue) word=\(text) ctxLen=\(effectiveContext?.count ?? 0) model=\(settings.model)")
+        let contentDescription = input.isWord ? "word=\(input.text)" : "len=\(input.text.count)"
+        Log.shared.write("API request kind=\(input.kind.rawValue) lang=\(input.language.rawValue) \(contentDescription) ctxLen=\(effectiveContext?.count ?? 0) model=\(settings.model)")
         let started = Date()
 
         session.dataTask(with: request) { [weak self] data, response, error in
@@ -97,7 +96,7 @@ final class Translator {
             if let error = error {
                 let nsError = error as NSError
                 let mapped: TranslationError = nsError.code == NSURLErrorTimedOut ? .timeout : .network
-                Log.shared.write("API error word=\(text) \(nsError.domain)/\(nsError.code) \(elapsed)ms")
+                Log.shared.write("API error kind=\(input.kind.rawValue) \(nsError.domain)/\(nsError.code) \(elapsed)ms")
                 completion(.failure(mapped))
                 return
             }
@@ -113,20 +112,24 @@ final class Translator {
                 }
                 let snippet = data.flatMap { String(data: $0, encoding: .utf8) }?
                     .prefix(160) ?? ""
-                Log.shared.write("API http \(status) word=\(text) \(elapsed)ms body=\(snippet)")
+                Log.shared.write("API http \(status) kind=\(input.kind.rawValue) \(elapsed)ms body=\(snippet)")
                 completion(.failure(mapped))
                 return
             }
 
             guard let content = Self.content(from: data),
-                  let cleaned = Self.sanitize(content, for: word, convert: settings.convertToTraditional) else {
-                Log.shared.write("API bad response word=\(text) \(elapsed)ms")
+                  let cleaned = Self.sanitize(content, for: input, convert: settings.convertToTraditional) else {
+                Log.shared.write("API bad response kind=\(input.kind.rawValue) \(elapsed)ms")
                 completion(.failure(.badResponse))
                 return
             }
 
             self.storeCache(cacheKey, cleaned)
-            Log.shared.write("API ok word=\(text) result=\(cleaned) \(elapsed)ms")
+            if input.isWord {
+                Log.shared.write("API ok word=\(input.text) result=\(cleaned) \(elapsed)ms")
+            } else {
+                Log.shared.write("API ok kind=text resultLen=\(cleaned.count) \(elapsed)ms")
+            }
             completion(.success(cleaned))
         }.resume()
     }
@@ -148,23 +151,43 @@ final class Translator {
     若沒有句子，給最常見釋義。
     """
 
-    static func messages(for word: ValidatedWord, context: String?) -> [[String: String]] {
-        switch word.language {
-        case .zh:
-            return [
-                ["role": "system", "content": systemPromptZH],
-                ["role": "user", "content": "詞語：\(word.text)"]
-            ]
-        case .en:
-            let ctx = context?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            let user = ctx.isEmpty
-                ? "單詞：\(word.text)"
-                : "單詞：\(word.text)\n句子：\(ctx)"
-            return [
-                ["role": "system", "content": systemPromptEN],
-                ["role": "user", "content": user]
-            ]
+    static let systemPromptTextEN = """
+    你是專業翻譯。使用者會給你一段英文文字（可能是片語、句子或段落）。
+    請翻譯成自然、準確的繁體中文（香港書面語，避免粵語口語），保留語氣與段落。
+    不要解釋、不要加引號、不要 markdown。只輸出譯文。
+    """
+
+    static let systemPromptTextZH = """
+    你是專業翻譯。使用者會給你一段中文文字（可能是片語、句子或段落）。
+    請翻譯成自然、準確的英文，保留語氣與段落。
+    不要解釋、不要加引號、不要 markdown。只輸出譯文。
+    """
+
+    static func messages(for input: SelectionInput, context: String?) -> [[String: String]] {
+        if input.isWord {
+            switch input.language {
+            case .zh:
+                return [
+                    ["role": "system", "content": systemPromptZH],
+                    ["role": "user", "content": "詞語：\(input.text)"]
+                ]
+            case .en:
+                let ctx = context?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                let user = ctx.isEmpty
+                    ? "單詞：\(input.text)"
+                    : "單詞：\(input.text)\n句子：\(ctx)"
+                return [
+                    ["role": "system", "content": systemPromptEN],
+                    ["role": "user", "content": user]
+                ]
+            }
         }
+
+        let system = input.language == .en ? systemPromptTextEN : systemPromptTextZH
+        return [
+            ["role": "system", "content": system],
+            ["role": "user", "content": "文字：\n\(input.text)"]
+        ]
     }
 
     // MARK: - 回應處理
@@ -181,7 +204,7 @@ final class Translator {
         return content
     }
 
-    static func sanitize(_ raw: String, for word: ValidatedWord, convert: Bool = true) -> String? {
+    static func sanitize(_ raw: String, for input: SelectionInput, convert: Bool = true) -> String? {
         var s = raw.replacingOccurrences(of: "\r\n", with: "\n")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         guard !s.isEmpty else { return nil }
@@ -204,51 +227,66 @@ final class Translator {
             s = String(s.dropFirst().dropLast()).trimmingCharacters(in: .whitespacesAndNewlines)
         }
 
-        var lines = s.split(whereSeparator: { $0 == "\n" || $0 == "\r" })
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter { !$0.isEmpty }
-        if lines.isEmpty { return nil }
-        s = lines.joined(separator: "；")
+        if input.isWord {
+            let lines = s.split(whereSeparator: { $0 == "\n" || $0 == "\r" })
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+                .filter { !$0.isEmpty }
+            if lines.isEmpty { return nil }
+            s = lines.joined(separator: "；")
 
-        if word.language == .zh {
-            var seen = Set<String>()
-            var kept: [String] = []
-            for part in s.split(separator: "；") {
-                let entry = part.trimmingCharacters(in: .whitespaces)
-                guard !entry.isEmpty else { continue }
-                let gloss: String
-                if let idx = entry.firstIndex(where: { $0 == ":" || $0 == "：" }) {
-                    gloss = String(entry[entry.index(after: idx)...]).trimmingCharacters(in: .whitespaces)
-                } else {
-                    gloss = entry
+            if input.language == .zh {
+                var seen = Set<String>()
+                var kept: [String] = []
+                for part in s.split(separator: "；") {
+                    let entry = part.trimmingCharacters(in: .whitespaces)
+                    guard !entry.isEmpty else { continue }
+                    let gloss: String
+                    if let idx = entry.firstIndex(where: { $0 == ":" || $0 == "：" }) {
+                        gloss = String(entry[entry.index(after: idx)...]).trimmingCharacters(in: .whitespaces)
+                    } else {
+                        gloss = entry
+                    }
+                    if seen.contains(gloss) { continue }
+                    seen.insert(gloss)
+                    kept.append(entry)
                 }
-                if seen.contains(gloss) { continue }
-                seen.insert(gloss)
-                kept.append(entry)
+                s = kept.joined(separator: "；")
             }
-            s = kept.joined(separator: "；")
+
+            let lower = s.lowercased()
+            let sourceLower = input.text.lowercased()
+            for separator in [": ", ":", "：", " → ", "->", " -> "] {
+                let prefix = sourceLower + separator
+                if lower.hasPrefix(prefix) {
+                    s = String(s.dropFirst(input.text.count + separator.count))
+                        .trimmingCharacters(in: .whitespacesAndNewlines)
+                    break
+                }
+            }
+
+            while s.contains("  ") {
+                s = s.replacingOccurrences(of: "  ", with: " ")
+            }
+            s = s.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !s.isEmpty else { return nil }
+
+            if convert { s = traditionalize(s) }
+            if s.count > 120 { s = String(s.prefix(120)) + "…" }
+            return s
         }
 
-        // 去掉模型多餘重複的原詞，例如「layout: 格式」或「格式：layout」
-        let lower = s.lowercased()
-        let sourceLower = word.text.lowercased()
-        for separator in [": ", ":", "：", " → ", "->", " -> "] {
-            let prefix = sourceLower + separator
-            if lower.hasPrefix(prefix) {
-                s = String(s.dropFirst(word.text.count + separator.count))
-                    .trimmingCharacters(in: .whitespacesAndNewlines)
-                break
-            }
-        }
-
-        while s.contains("  ") {
-            s = s.replacingOccurrences(of: "  ", with: " ")
-        }
+        // 句子／段落：保留段落，不把換行變成「；」
+        s = s.replacingOccurrences(of: "[ \\t]+", with: " ", options: .regularExpression)
+        s = s.replacingOccurrences(of: "\\n{3,}", with: "\n\n", options: .regularExpression)
         s = s.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !s.isEmpty else { return nil }
 
-        if convert { s = traditionalize(s) }
-        if s.count > 120 { s = String(s.prefix(120)) + "…" }
+        if convert, input.language == .en {
+            s = traditionalize(s)
+        }
+        if s.count > 1600 {
+            s = String(s.prefix(1600)) + "…"
+        }
         return s
     }
 
@@ -258,8 +296,8 @@ final class Translator {
 
     // MARK: - 快取
 
-    private static func cacheKey(word: ValidatedWord, context: String?) -> String {
-        "\(word.language.rawValue)|\(word.text)|\(context?.hashValue ?? 0)"
+    private static func cacheKey(input: SelectionInput, context: String?) -> String {
+        "\(input.kind.rawValue)|\(input.language.rawValue)|\(input.text)|\(context?.hashValue ?? 0)"
     }
 
     private func cached(_ key: String) -> String? {

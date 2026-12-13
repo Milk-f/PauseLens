@@ -1,7 +1,7 @@
 import AppKit
 import ApplicationServices
 
-/// 讀取 TextEdit 目前選取的 AX 資訊，並抽取所在句子作英翻中上下文。
+/// 讀取目前焦點元素的 AX 選取資訊，並抽取所在句子作英翻中上下文。
 enum ContextExtractor {
     static func sentence(in text: NSString, around range: NSRange, maxChars: Int) -> String? {
         let length = text.length
@@ -117,6 +117,38 @@ enum AXFocus {
         let err = AXUIElementCopyAttributeValue(element, kAXValueAttribute as CFString, &value)
         guard err == .success else { return nil }
         return value as? String
+    }
+
+    static func isSecure(_ element: AXUIElement) -> Bool {
+        if subrole(element) == "AXSecureTextField" { return true }
+        if role(element) == "AXSecureTextField" { return true }
+        let roleDescription = stringAttribute(element, "AXRoleDescription")?.lowercased() ?? ""
+        if roleDescription.contains("secure") || roleDescription.contains("password") {
+            return true
+        }
+        return false
+    }
+
+    /// 有些 App 不提供 AXSelectedText，改用選取範圍 + 全文/參數化屬性取子字串。
+    static func selectedTextFallback(_ element: AXUIElement) -> String? {
+        guard let range = selectedRange(element), range.length > 0 else { return nil }
+        if let full = value(of: element) {
+            let ns = full as NSString
+            if range.location + range.length <= ns.length {
+                return ns.substring(with: range)
+            }
+        }
+        var cfRange = CFRange(location: range.location, length: range.length)
+        guard let axRange = AXValueCreate(.cfRange, &cfRange) else { return nil }
+        var out: CFTypeRef?
+        let err = AXUIElementCopyParameterizedAttributeValue(
+            element,
+            kAXStringForRangeParameterizedAttribute as CFString,
+            axRange,
+            &out
+        )
+        guard err == .success else { return nil }
+        return out as? String
     }
 
     static func role(_ element: AXUIElement) -> String? {

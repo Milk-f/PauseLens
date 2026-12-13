@@ -56,16 +56,16 @@ open /Applications/WordLens.app
 
 macOS 26/27 不再彈出舊式「Open System Settings」對話框，流程是：
 
-1. 啟動 WordLens，主視窗按「**要求輔助使用權限**」。
-2. 按「**手動開啟系統設定**」。
-3. 到「系統設定 › 私隱與保安 › 輔助使用」。
-4. 在清單勾選「**單詞鏡**」。
-5. 回到 TextEdit 選字。
+1. 啟動 WordLens，主視窗按「**需要輔助使用權限 ›**」。
+2. 在「設定 › 權限與進階」按「**要求權限**」。
+3. 按「**開啟系統設定**」。
+4. 到「系統設定 › 私隱與保安 › 輔助使用」，勾選「**單詞鏡**」。
+5. 回到任何 App 選字。
 
 如果清單空白：
 
 - 關閉 System Settings 再開。
-- 重新啟動 WordLens，再按一次「要求輔助使用權限」。
+- 重新啟動 WordLens，再到「設定 › 權限與進階」按一次「要求權限」。
 - 確認 App 在 `/Applications`，且 `codesign -dv` 顯示 `Authority=WordLens Local Signing`（不是 `adhoc`）。
 - 檢查是否有 Bartender 等選單列管理器把圖標隱藏（不影響權限，只影響選單列圖示）。
 

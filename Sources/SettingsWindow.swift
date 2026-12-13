@@ -1,0 +1,430 @@
+import AppKit
+
+final class SettingsWindowController: NSWindowController, NSWindowDelegate {
+    private let store: SettingsStore
+    weak var actions: AppWindowActions?
+
+    private let segmented = NSSegmentedControl(
+        labels: ["一般", "AI 模型", "權限與進階"],
+        trackingMode: .selectOne,
+        target: nil,
+        action: nil
+    )
+    private let generalPane: NSStackView
+    private let aiPane: NSStackView
+    private let permissionPane: NSStackView
+
+    // 一般
+    private let delayPopup = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let displayPopup = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let contextCheckbox = NSButton(checkboxWithTitle: "英翻中時，單詞會結合所在句子", target: nil, action: nil)
+
+    // AI
+    private let providerPopup = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let modelField = NSTextField()
+    private let baseURLField = NSTextField()
+    private let apiKeyField = NSSecureTextField()
+    private let keySourceLabel = NSTextField(wrappingLabelWithString: "")
+    private let saveKeyButton = NSButton(title: "儲存", target: nil, action: nil)
+    private let clearKeyButton = NSButton(title: "清除", target: nil, action: nil)
+    private let saveAIButton = NSButton(title: "儲存 AI 設定", target: nil, action: nil)
+    private let testButton = NSButton(title: "測試連線", target: nil, action: nil)
+    private let aiStatusLabel = NSTextField(wrappingLabelWithString: "")
+    private var pendingKeyName = "DEEPSEEK_API_KEY"
+
+    // 權限
+    private let permissionStatus = NSTextField(wrappingLabelWithString: "")
+    private let versionLabel = NSTextField(labelWithString: "")
+
+    private var refreshTimer: Timer?
+
+    init(store: SettingsStore) {
+        self.store = store
+        self.generalPane = NSStackView()
+        self.aiPane = NSStackView()
+        self.permissionPane = NSStackView()
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 640, height: 400),
+            styleMask: [.titled, .closable, .miniaturizable],
+            backing: .buffered,
+            defer: false
+        )
+        window.title = "設定"
+        window.isReleasedWhenClosed = false
+        window.center()
+        super.init(window: window)
+        window.delegate = self
+        buildUI()
+        loadAIFields()
+        refresh()
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    func show(tab: SettingsTab) {
+        let wasVisible = window?.isVisible ?? false
+        if !wasVisible { loadAIFields() }
+        refresh()
+        select(tab: tab)
+        window?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        DispatchQueue.main.async { [weak self] in
+            self?.window?.makeFirstResponder(nil)
+        }
+        refreshTimer?.invalidate()
+        let timer = Timer(timeInterval: 1.5, repeats: true) { [weak self] _ in
+            self?.refresh()
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        refreshTimer = timer
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        refreshTimer?.invalidate()
+        refreshTimer = nil
+    }
+
+    func refresh() {
+        let settings = store.value
+        delayPopup.selectItem(withTag: settings.debounceMs)
+        displayPopup.selectItem(withTag: settings.displayMs)
+        contextCheckbox.state = settings.useContext ? .on : .off
+
+        let source = Credentials.source(named: settings.apiKeyName)
+        keySourceLabel.stringValue = "金鑰來源：\(source.label(for: settings.apiKeyName))"
+        if case .none = source {
+            keySourceLabel.textColor = .systemOrange
+        } else {
+            keySourceLabel.textColor = .secondaryLabelColor
+        }
+        clearKeyButton.isEnabled = KeychainKey.load() != nil
+
+        let trusted = AXIsProcessTrusted()
+        permissionStatus.stringValue = trusted
+            ? "輔助使用權限：已授權。可以開始在任何 App 選字翻譯。"
+            : "需要「輔助使用」權限。按「要求權限」讓 macOS 登記，再按「開啟系統設定」勾選「單詞鏡」。"
+        permissionStatus.textColor = trusted ? .systemGreen : .systemOrange
+    }
+
+    private func select(tab: SettingsTab) {
+        segmented.selectedSegment = tab.rawValue
+        generalPane.isHidden = tab != .general
+        aiPane.isHidden = tab != .ai
+        permissionPane.isHidden = tab != .permission
+    }
+
+    private func buildUI() {
+        guard let window, let content = window.contentView else { return }
+
+        segmented.target = self
+        segmented.action = #selector(tabChanged)
+        segmented.selectedSegment = SettingsTab.ai.rawValue
+
+        buildGeneralPane()
+        buildAIPane()
+        buildPermissionPane()
+
+        let root = NSStackView(views: [segmented, generalPane, aiPane, permissionPane])
+        root.orientation = .vertical
+        root.alignment = .leading
+        root.spacing = 16
+        root.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(root)
+        NSLayoutConstraint.activate([
+            root.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 24),
+            root.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -24),
+            root.topAnchor.constraint(equalTo: content.topAnchor, constant: 20)
+        ])
+        select(tab: .ai)
+    }
+
+    private func section(_ title: String) -> NSTextField {
+        let label = NSTextField(labelWithString: title)
+        label.font = .systemFont(ofSize: 11, weight: .bold)
+        label.textColor = .secondaryLabelColor
+        return label
+    }
+
+    private func buildGeneralPane() {
+        generalPane.orientation = .vertical
+        generalPane.alignment = .leading
+        generalPane.spacing = 10
+        generalPane.widthAnchor.constraint(equalToConstant: 592).isActive = true
+        generalPane.isHidden = true
+
+        delayPopup.target = self
+        delayPopup.action = #selector(delayChanged)
+        for (tag, name) in [(2000, "2 秒"), (3000, "3 秒"), (5000, "5 秒")] {
+            delayPopup.addItem(withTitle: name)
+            delayPopup.lastItem?.tag = tag
+        }
+        displayPopup.target = self
+        displayPopup.action = #selector(displayChanged)
+        for (tag, name) in [(6000, "6 秒"), (10000, "10 秒"), (20000, "20 秒")] {
+            displayPopup.addItem(withTitle: name)
+            displayPopup.lastItem?.tag = tag
+        }
+        contextCheckbox.target = self
+        contextCheckbox.action = #selector(contextChanged)
+
+        let behaviorRow = UIComponents.row([
+            UIComponents.fieldLabel("觸發延遲", width: 64), delayPopup,
+            UIComponents.fieldLabel("顯示時間", width: 64), displayPopup
+        ], spacing: 8)
+
+        let note = UIComponents.wrappingLabel(
+            "任何 App 的選取文字都會翻譯；單詞用詞典格式，句子／段落用整段翻譯。",
+            size: 11,
+            color: .secondaryLabelColor,
+            width: 592
+        )
+
+        generalPane.addArrangedSubview(section("翻譯行為"))
+        generalPane.addArrangedSubview(behaviorRow)
+        generalPane.addArrangedSubview(contextCheckbox)
+        generalPane.addArrangedSubview(note)
+    }
+
+    private func buildAIPane() {
+        aiPane.orientation = .vertical
+        aiPane.alignment = .leading
+        aiPane.spacing = 10
+        aiPane.widthAnchor.constraint(equalToConstant: 592).isActive = true
+
+        for preset in Providers.presets {
+            providerPopup.addItem(withTitle: preset.title)
+        }
+        providerPopup.target = self
+        providerPopup.action = #selector(providerChanged)
+        providerPopup.controlSize = .small
+        providerPopup.widthAnchor.constraint(equalToConstant: 240).isActive = true
+
+        for field in [modelField, baseURLField] {
+            field.font = .systemFont(ofSize: 12)
+            field.controlSize = .small
+            field.isBezeled = true
+            field.bezelStyle = .roundedBezel
+            field.widthAnchor.constraint(equalToConstant: 420).isActive = true
+        }
+        modelField.placeholderString = "例如 deepseek-chat"
+        baseURLField.placeholderString = "例如 https://api.deepseek.com"
+
+        apiKeyField.placeholderString = "輸入新的 API Key"
+        apiKeyField.font = .systemFont(ofSize: 12)
+        apiKeyField.controlSize = .small
+        apiKeyField.widthAnchor.constraint(equalToConstant: 300).isActive = true
+
+        saveKeyButton.target = self
+        saveKeyButton.action = #selector(saveKey)
+        saveKeyButton.bezelStyle = .rounded
+        saveKeyButton.controlSize = .small
+
+        clearKeyButton.target = self
+        clearKeyButton.action = #selector(clearKey)
+        clearKeyButton.bezelStyle = .inline
+        clearKeyButton.controlSize = .small
+        clearKeyButton.font = .systemFont(ofSize: 11)
+
+        saveAIButton.target = self
+        saveAIButton.action = #selector(saveAISettings)
+        saveAIButton.bezelStyle = .rounded
+        saveAIButton.controlSize = .small
+
+        testButton.target = self
+        testButton.action = #selector(testConnection)
+        testButton.bezelStyle = .rounded
+        testButton.controlSize = .small
+
+        keySourceLabel.font = .systemFont(ofSize: 11)
+        keySourceLabel.preferredMaxLayoutWidth = 592
+        keySourceLabel.widthAnchor.constraint(equalToConstant: 592).isActive = true
+
+        aiStatusLabel.font = .systemFont(ofSize: 11)
+        aiStatusLabel.textColor = .secondaryLabelColor
+        aiStatusLabel.preferredMaxLayoutWidth = 592
+        aiStatusLabel.widthAnchor.constraint(equalToConstant: 592).isActive = true
+
+        aiPane.addArrangedSubview(section("供應商"))
+        aiPane.addArrangedSubview(UIComponents.row([UIComponents.fieldLabel("供應商"), providerPopup], spacing: 10))
+        aiPane.addArrangedSubview(UIComponents.row([UIComponents.fieldLabel("模型"), modelField], spacing: 10))
+        aiPane.addArrangedSubview(UIComponents.row([UIComponents.fieldLabel("API URL"), baseURLField], spacing: 10))
+        aiPane.addArrangedSubview(section("API Key"))
+        aiPane.addArrangedSubview(UIComponents.row([UIComponents.fieldLabel("API Key"), apiKeyField, saveKeyButton, clearKeyButton], spacing: 7))
+        aiPane.addArrangedSubview(keySourceLabel)
+        aiPane.addArrangedSubview(UIComponents.row([saveAIButton, testButton, UIComponents.spacer()], spacing: 9))
+        aiPane.addArrangedSubview(aiStatusLabel)
+    }
+
+    private func buildPermissionPane() {
+        permissionPane.orientation = .vertical
+        permissionPane.alignment = .leading
+        permissionPane.spacing = 10
+        permissionPane.widthAnchor.constraint(equalToConstant: 592).isActive = true
+        permissionPane.isHidden = true
+
+        permissionStatus.font = .systemFont(ofSize: 12)
+        permissionStatus.preferredMaxLayoutWidth = 592
+        permissionStatus.widthAnchor.constraint(equalToConstant: 592).isActive = true
+
+        let request = UIComponents.button("要求權限", target: self, action: #selector(requestAccessibility))
+        let openSettings = UIComponents.button("開啟系統設定", target: self, action: #selector(openAccessibilitySettings))
+        let logs = UIComponents.link("開啟日誌", target: self, action: #selector(openLogs))
+        let diagnostics = UIComponents.link("執行診斷", target: self, action: #selector(runDiagnostics))
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.1.0"
+        versionLabel.stringValue = "WordLens \(version) · MIT License"
+        versionLabel.font = .systemFont(ofSize: 11)
+        versionLabel.textColor = .secondaryLabelColor
+
+        let note = UIComponents.wrappingLabel(
+            "macOS 26/27 的輔助使用清單沒有「+」；必須由 App 請求後，系統才會登記。若清單仍空白，關閉再開系統設定，或重啟 App 再試。",
+            size: 11,
+            color: .secondaryLabelColor,
+            width: 592
+        )
+
+        permissionPane.addArrangedSubview(section("輔助使用"))
+        permissionPane.addArrangedSubview(permissionStatus)
+        permissionPane.addArrangedSubview(UIComponents.row([request, openSettings], spacing: 9))
+        permissionPane.addArrangedSubview(note)
+        permissionPane.addArrangedSubview(UIComponents.row([logs, diagnostics], spacing: 10))
+        permissionPane.addArrangedSubview(versionLabel)
+    }
+
+    private func loadAIFields() {
+        let settings = store.value
+        pendingKeyName = settings.apiKeyName
+        modelField.stringValue = settings.model
+        baseURLField.stringValue = settings.baseURL
+        let index = Providers.presets.firstIndex { !$0.baseURL.isEmpty && $0.baseURL == settings.baseURL } ?? 3
+        providerPopup.selectItem(at: index)
+    }
+
+    private func setAIStatus(_ text: String, error: Bool) {
+        aiStatusLabel.stringValue = text
+        aiStatusLabel.textColor = error ? .systemOrange : .secondaryLabelColor
+    }
+
+    @objc private func tabChanged() {
+        guard let tab = SettingsTab(rawValue: segmented.selectedSegment) else { return }
+        select(tab: tab)
+    }
+
+    @objc private func delayChanged() {
+        guard let tag = delayPopup.selectedItem?.tag else { return }
+        store.update { $0.debounceMs = tag }
+        actions?.settingsChanged()
+        refresh()
+    }
+
+    @objc private func displayChanged() {
+        guard let tag = displayPopup.selectedItem?.tag else { return }
+        store.update { $0.displayMs = tag }
+        refresh()
+    }
+
+    @objc private func contextChanged() {
+        store.update { $0.useContext = contextCheckbox.state == .on }
+        refresh()
+    }
+
+    @objc private func providerChanged() {
+        let index = providerPopup.indexOfSelectedItem
+        guard index >= 0, index < Providers.presets.count else { return }
+        let preset = Providers.presets[index]
+        guard !preset.baseURL.isEmpty else {
+            setAIStatus("自訂模式：請自行輸入模型與 API URL。", error: false)
+            return
+        }
+        baseURLField.stringValue = preset.baseURL
+        modelField.stringValue = preset.model
+        pendingKeyName = preset.keyName
+        setAIStatus("已帶入 \(preset.title) 預設；記得按「儲存 AI 設定」。", error: false)
+    }
+
+    @objc private func saveAISettings() {
+        let model = modelField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        let baseURL = baseURLField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !model.isEmpty else {
+            setAIStatus("請輸入模型名稱。", error: true)
+            return
+        }
+        guard let url = URL(string: baseURL),
+              let scheme = url.scheme?.lowercased(),
+              scheme == "https" || scheme == "http",
+              url.host != nil else {
+            setAIStatus("API URL 格式不正確（需 http/https）。", error: true)
+            return
+        }
+        store.update { settings in
+            settings.model = model
+            settings.baseURL = baseURL
+            if !self.pendingKeyName.isEmpty { settings.apiKeyName = self.pendingKeyName }
+        }
+        actions?.settingsChanged()
+        setAIStatus("已儲存模型：\(model)", error: false)
+        refresh()
+    }
+
+    @objc private func saveKey() {
+        let key = apiKeyField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !key.isEmpty else {
+            setAIStatus("請先輸入 API Key。", error: true)
+            return
+        }
+        guard KeychainKey.save(key) else {
+            setAIStatus("Keychain 儲存失敗。", error: true)
+            return
+        }
+        apiKeyField.stringValue = ""
+        setAIStatus("API Key 已存入 Keychain。", error: false)
+        refresh()
+    }
+
+    @objc private func clearKey() {
+        guard KeychainKey.delete() else {
+            setAIStatus("Keychain 清除失敗。", error: true)
+            return
+        }
+        setAIStatus("已清除 Keychain 金鑰；會改用環境變數或 DSH 憑證。", error: false)
+        refresh()
+    }
+
+    @objc private func testConnection() {
+        testButton.isEnabled = false
+        setAIStatus("測試中…", error: false)
+        let translator = Translator(store: store)
+        let input = SelectionInput(text: "hello", language: .en, kind: .word)
+        translator.translate(input: input, context: nil) { [weak self] result in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.testButton.isEnabled = true
+                switch result {
+                case .success(let text):
+                    let preview = text.count > 40 ? String(text.prefix(40)) + "…" : text
+                    self.setAIStatus("連線成功：\(preview)", error: false)
+                case .failure(let error):
+                    self.setAIStatus("連線失敗：\(error.localizedDescription)", error: true)
+                }
+            }
+        }
+    }
+
+    @objc private func requestAccessibility() {
+        actions?.requestAccessibility()
+        refresh()
+    }
+
+    @objc private func openAccessibilitySettings() {
+        actions?.openAccessibilitySettings()
+    }
+
+    @objc private func openLogs() {
+        actions?.openLogs()
+    }
+
+    @objc private func runDiagnostics() {
+        actions?.runDiagnostics()
+    }
+}

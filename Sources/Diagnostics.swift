@@ -14,9 +14,6 @@ enum Diagnostics {
         let front = NSWorkspace.shared.frontmostApplication
         lines.append("frontmost: \(front?.localizedName ?? "-") / \(front?.bundleIdentifier ?? "-")")
 
-        let textEdit = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.TextEdit").first
-        lines.append("textEditRunning: \(textEdit != nil)")
-
         let settings = store.value
         let hasKey = Credentials.hasKey(named: settings.apiKeyName)
         lines.append("keyPresent(\(settings.apiKeyName)): \(hasKey)")

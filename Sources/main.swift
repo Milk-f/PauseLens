@@ -11,8 +11,8 @@ private func argumentValue(_ flag: String, in args: [String]) -> String? {
 
 func runTranslateCLI(word raw: String, context: String?) -> Int32 {
     let store = SettingsStore()
-    guard let word = SelectionFilter.validate(raw, maxLatin: store.value.maxWordLength) else {
-        FileHandle.standardError.write(Data("ERROR: 不是可翻譯的單詞：\(raw)\n".utf8))
+    guard let input = SelectionFilter.validate(raw, maxLatin: store.value.maxWordLength) else {
+        FileHandle.standardError.write(Data("ERROR: 沒有可翻譯的文字：\(raw)\n".utf8))
         return 2
     }
 
@@ -21,7 +21,7 @@ func runTranslateCLI(word raw: String, context: String?) -> Int32 {
     var output: String?
     var failure: TranslationError?
 
-    translator.translate(text: word.text, language: word.language, context: context) { result in
+    translator.translate(input: input, context: context) { result in
         switch result {
         case .success(let text): output = text
         case .failure(let error): failure = error
@@ -34,7 +34,7 @@ func runTranslateCLI(word raw: String, context: String?) -> Int32 {
         return 3
     }
     if let output {
-        print("\(word.text) → \(output)")
+        print("\(input.text) → \(output)")
         return 0
     }
     print("ERROR: \(failure?.localizedDescription ?? "unknown")")
@@ -48,6 +48,14 @@ func runPreviewCLI(language: String, output: String) -> Int32 {
     let content: CardContent
     if language == "zh" {
         content = CardContent(direction: "中 → 英", source: "格式", result: "layout: 佈局", state: .success)
+    } else if language == "text" {
+        content = CardContent(
+            direction: "英 → 中",
+            source: "It was thoughtful of you to put them to sleep first.",
+            result: "你先哄他們入睡，真是細心。",
+            state: .success,
+            kind: .text
+        )
     } else {
         content = CardContent(direction: "英 → 中", source: "layout", result: "版面配置；佈局", state: .success)
     }

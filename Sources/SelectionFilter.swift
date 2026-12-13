@@ -6,76 +6,115 @@ enum WordLanguage: String {
 
     var displayName: String { self == .zh ? "中" : "英" }
     var otherDisplayName: String { self == .zh ? "英" : "中" }
-
     var directionLabel: String { "\(displayName) → \(otherDisplayName)" }
 }
 
-struct ValidatedWord: Equatable {
-    let text: String
-    let language: WordLanguage
+enum SelectionKind: String {
+    case word
+    case text
 }
 
-/// 判斷「這是不是一個可以翻譯的單詞」。啟發式：只接受單一英文詞或 1–6 個漢字。
+struct SelectionInput: Equatable {
+    let text: String
+    let language: WordLanguage
+    let kind: SelectionKind
+
+    var directionLabel: String { language.directionLabel }
+    var isWord: Bool { kind == .word }
+}
+
+/// 把任意選取文字正規化；不再限制單詞。句子、段落都會回傳 `.text`。
 enum SelectionFilter {
+    static let maxTextLength = 1000
+    static let maxWordLengthDefault = 32
+
     static let edgeTrimSet = CharacterSet(charactersIn:
         " \t\r\n\"'“”‘’「」『』《》〈〉()（）[]【】,，.。;；:：!！?？、…")
-    static let cjkPunctuation = CharacterSet(charactersIn:
-        "，。！？；：、（）「」『』《》〈〉…—·")
+    static let sentencePunctuation = CharacterSet(charactersIn: ".!?。！？;；,，:：、")
     static let particles: Set<Character> = ["的", "了", "嗎", "呢", "吧", "啊"]
-
     static let zhMaxLength = 6
 
-    static func validate(_ raw: String, maxLatin: Int = 32) -> ValidatedWord? {
-        var s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        s = s.trimmingCharacters(in: edgeTrimSet)
+    static func validate(_ raw: String, maxLatin: Int = maxWordLengthDefault) -> SelectionInput? {
+        var s = raw
+            .replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
         s = s.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !s.isEmpty else { return nil }
-        // 快速上限，避免處理整份文件
-        guard s.count <= max(maxLatin, zhMaxLength) + 16 else { return nil }
-        guard s.rangeOfCharacter(from: .whitespacesAndNewlines) == nil else { return nil }
-        guard s.rangeOfCharacter(from: .decimalDigits) == nil else { return nil }
-        guard s.rangeOfCharacter(from: cjkPunctuation) == nil else { return nil }
+        guard s.count <= maxTextLength else { return nil }
+        guard !isURLOrEmail(s) else { return nil }
 
-        var hasHan = false
-        var hasLatin = false
-        var hasLetter = false
-        var hasOther = false
-
+        var hanCount = 0
+        var latinCount = 0
         for ch in s {
             if let scalar = ch.unicodeScalars.first, isHan(scalar) {
-                hasHan = true
-            } else if isLatinCharacter(ch) {
-                hasLatin = true
-                if ch.unicodeScalars.contains(where: { CharacterSet.letters.contains($0) }) {
-                    hasLetter = true
+                hanCount += 1
+            } else if isLatinCharacter(ch),
+                      ch.unicodeScalars.contains(where: { CharacterSet.letters.contains($0) }) {
+                latinCount += 1
+            }
+        }
+        guard hanCount > 0 || latinCount > 0 else { return nil }
+
+        let language: WordLanguage
+        if hanCount > 0 && latinCount == 0 {
+            language = .zh
+        } else if latinCount > 0 && hanCount == 0 {
+            language = .en
+        } else {
+            language = hanCount >= latinCount ? .zh : .en
+        }
+
+        let token = s
+            .trimmingCharacters(in: edgeTrimSet)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let noWhitespace = token.rangeOfCharacter(from: .whitespacesAndNewlines) == nil
+        let noSentencePunctuation = token.rangeOfCharacter(from: sentencePunctuation) == nil
+
+        if !token.isEmpty, noWhitespace, noSentencePunctuation {
+            if isHanOnly(token), token.count <= zhMaxLength {
+                let chars = Array(token)
+                if chars.count <= 2 || !chars.contains(where: { particles.contains($0) }) {
+                    return SelectionInput(text: token, language: .zh, kind: .word)
                 }
-            } else {
-                hasOther = true
+            }
+            if isLatinOnly(token), token.count <= maxLatin,
+               token.unicodeScalars.contains(where: { CharacterSet.letters.contains($0) }) {
+                return SelectionInput(text: token, language: .en, kind: .word)
             }
         }
 
-        if hasOther || (hasHan && hasLatin) { return nil }
-        if hasHan {
-            let chars = Array(s)
-            guard chars.count <= zhMaxLength else { return nil }
-            if chars.count >= 4, chars.contains(where: { particles.contains($0) }) { return nil }
-            return ValidatedWord(text: s, language: .zh)
-        }
-        if hasLatin {
-            guard hasLetter, s.count <= maxLatin else { return nil }
-            return ValidatedWord(text: s, language: .en)
-        }
-        return nil
+        return SelectionInput(text: s, language: language, kind: .text)
     }
 
-    /// 便宜的先導判斷：值不值得啟動 3 秒計時器（完整驗證在計時器觸發時做）。
+    /// 便宜的先導判斷：任何有文字內容的選取都值得啟動 debounce。
     static func looksLikeCandidate(_ raw: String) -> Bool {
         let s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !s.isEmpty, s.count <= 40 else { return false }
-        guard s.rangeOfCharacter(from: .whitespacesAndNewlines) == nil else { return false }
-        guard s.rangeOfCharacter(from: .decimalDigits) == nil else { return false }
-        guard s.rangeOfCharacter(from: CharacterSet(charactersIn: "，。！？；：、")) == nil else { return false }
-        return true
+        guard !s.isEmpty, s.count <= maxTextLength else { return false }
+        guard !isURLOrEmail(s) else { return false }
+        var hasContent = false
+        for ch in s {
+            if let scalar = ch.unicodeScalars.first, isHan(scalar) {
+                hasContent = true
+                break
+            }
+            if isLatinCharacter(ch),
+               ch.unicodeScalars.contains(where: { CharacterSet.letters.contains($0) }) {
+                hasContent = true
+                break
+            }
+        }
+        return hasContent
+    }
+
+    static func isURLOrEmail(_ s: String) -> Bool {
+        let lower = s.lowercased()
+        if lower.hasPrefix("http://") || lower.hasPrefix("https://") || lower.hasPrefix("www.") {
+            return true
+        }
+        if s.contains("@"), !s.contains(" "), s.contains(".") {
+            return true
+        }
+        return false
     }
 
     static func isHan(_ scalar: Unicode.Scalar) -> Bool {
@@ -99,5 +138,19 @@ enum SelectionFilter {
             }
         }
         return !ch.unicodeScalars.isEmpty
+    }
+
+    private static func isHanOnly(_ s: String) -> Bool {
+        for ch in s {
+            guard let scalar = ch.unicodeScalars.first, isHan(scalar) else { return false }
+        }
+        return !s.isEmpty
+    }
+
+    private static func isLatinOnly(_ s: String) -> Bool {
+        for ch in s {
+            guard isLatinCharacter(ch) else { return false }
+        }
+        return !s.isEmpty
     }
 }
