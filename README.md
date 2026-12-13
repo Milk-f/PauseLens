@@ -41,7 +41,7 @@
 ## 安裝
 
 ```bash
-git clone https://github.com/17205937578-beep/WordLens.git
+git clone https://github.com/Milk-f/WordLens.git
 cd WordLens
 ./build.sh
 ditto dist/WordLens.app /Applications/WordLens.app
