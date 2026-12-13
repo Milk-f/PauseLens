@@ -25,6 +25,11 @@ enum TranslationError: Error, LocalizedError, Equatable {
     }
 }
 
+struct TranslationOutput {
+    let text: String
+    let truncated: Bool
+}
+
 final class Translator {
     private let store: SettingsStore
     private let session: URLSession
@@ -34,8 +39,11 @@ final class Translator {
     init(store: SettingsStore) {
         self.store = store
         let config = URLSessionConfiguration.ephemeral
-        config.timeoutIntervalForRequest = 12
-        config.timeoutIntervalForResource = 20
+        config.timeoutIntervalForRequest = 20
+        // Long translations can legitimately take 80+ seconds on slow providers.
+        // The per-request timeout below is derived from the token budget; this is
+        // just an upper bound so a stuck connection cannot hang forever.
+        config.timeoutIntervalForResource = 300
         config.waitsForConnectivity = false
         config.httpAdditionalHeaders = ["Accept": "application/json"]
         session = URLSession(configuration: config)
@@ -43,7 +51,7 @@ final class Translator {
 
     func translate(input: SelectionInput,
                    context: String?,
-                   completion: @escaping (Result<String, TranslationError>) -> Void) {
+                   completion: @escaping (Result<TranslationOutput, TranslationError>) -> Void) {
         let settings = store.value
         let effectiveContext = input.isWord && input.sourceCode == "en" && input.targetCode == "zh-Hant" && settings.useContext
             ? context?.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -52,7 +60,7 @@ final class Translator {
 
         if let hit = cached(cacheKey) {
             Log.shared.write("cache hit kind=\(input.kind.rawValue) \(input.sourceCode)->\(input.targetCode) len=\(input.text.count)")
-            completion(.success(hit))
+            completion(.success(TranslationOutput(text: hit, truncated: false)))
             return
         }
 
@@ -91,7 +99,7 @@ final class Translator {
 
             var request = URLRequest(url: url)
             request.httpMethod = "POST"
-            request.timeoutInterval = 12
+            request.timeoutInterval = Self.timeout(for: budget)
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
             request.httpBody = httpBody
@@ -148,7 +156,7 @@ final class Translator {
 
                 if attempt < 2, input.isWord, input.sourceCode == "en", input.targetCode == "zh-Hant",
                    !Self.isGrammarTerm(input.text),
-                   Self.isWeakWordResult(cleaned) {
+                   Self.isWeakWordResult(cleaned, source: input.text) {
                     Log.shared.write("API weak word result; retrying word=\(input.text)")
                     var strict = messages
                     if let last = strict.indices.last, strict[last]["role"] == "user" {
@@ -164,17 +172,12 @@ final class Translator {
                 if !truncated {
                     self.storeCache(cacheKey, cleaned)
                 }
-                var output = cleaned
-                if truncated {
-                    // 放在最前面，避免被浮層的 6 行上限吃掉。
-                    output = "（譯文過長，已截斷）\n" + output
-                }
                 if input.isWord {
                     Log.shared.write("API ok word=\(input.text) result=\(cleaned) truncated=\(truncated) \(elapsed)ms")
                 } else {
                     Log.shared.write("API ok kind=text resultLen=\(cleaned.count) truncated=\(truncated) \(elapsed)ms")
                 }
-                completion(.success(output))
+                completion(.success(TranslationOutput(text: cleaned, truncated: truncated)))
             }.resume()
         }
 
@@ -195,7 +198,7 @@ final class Translator {
     你是繁體中文（香港）英漢詞典編輯。使用者會給你一個英文單詞，以及它所在的句子（可能為空）。
     請給出該單詞在該句子語境下最貼切的繁體中文釋義（最多 2 個，以「；」分隔）。
     你必須輸出至少一個繁體中文對應詞；不可只輸出詞性、使用說明或解釋。
-    詞性只可用 n./v./adj./adv. 簡寫；若無法確定詞性，省略。
+    詞性只可用 n./v./adj./adv./int. 等標準縮寫；若無法確定詞性，省略。
     不要英文單詞本身、例句、解釋、引號、markdown。只輸出結果，例如：格式
     若沒有句子，給最常見釋義。
     """
@@ -345,17 +348,37 @@ final class Translator {
         return s
     }
 
-    static func isWeakWordResult(_ s: String) -> Bool {
-        let hasHan = s.unicodeScalars.contains { SelectionFilter.isHan($0) }
+    static func isWeakWordResult(_ s: String, source: String) -> Bool {
+        let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty else { return true }
+        let hasHan = t.unicodeScalars.contains { SelectionFilter.isHan($0) }
         if !hasHan { return true }
-        if s.contains("用於"), !s.contains("："), !s.contains(":"), !s.contains("；") { return true }
-        let posOnly = ["感嘆詞", "感嘆", "名詞", "動詞", "形容詞", "副詞", "詞性",
+
+        let posOnly = ["感嘆詞", "名詞", "動詞", "形容詞", "副詞", "詞性",
                        "介詞", "連詞", "代詞", "語氣詞", "助詞"]
-        if posOnly.contains(where: { s.contains($0) }),
-           !s.contains("："), !s.contains(":"), !s.contains("；") {
+        let sourceKey = source.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let exactPOS: [String: String] = [
+            "noun": "名詞", "verb": "動詞", "adverb": "副詞", "adjective": "形容詞",
+            "interjection": "感嘆詞", "pronoun": "代詞", "preposition": "介詞",
+            "conjunction": "連詞", "particle": "助詞"
+        ]
+        // 查 "noun" 時回「名詞」就是正確答案，不應重試。
+        if let expected = exactPOS[sourceKey], t == expected { return false }
+        if t == source { return false }
+        if posOnly.contains(where: { t.contains($0) }),
+           (t.contains("（") || t.contains("(")),
+           !t.contains("："), !t.contains(":"), !t.contains("；") {
             return true
         }
+        // 非詞性查詢卻只回一個裸詞性（例如 hello → 感嘆詞）也算 weak。
+        // 查 noun/verb 等時，上面的 exactPOS 已提前回傳 false。
+        if posOnly.contains(t) { return true }
         return false
+    }
+
+    /// 依 token 預算估計總時限；50 tok/s + 10 秒緩衝，至少 20 秒。
+    static func timeout(for budget: Int) -> TimeInterval {
+        max(20.0, Double(budget) / 50.0 + 10.0)
     }
 
     /// 有些英文單詞的「正確答案」本身就是詞性名稱（noun → 名詞、adverb → 副詞），

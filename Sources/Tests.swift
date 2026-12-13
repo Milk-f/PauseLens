@@ -141,10 +141,14 @@ func runSelfTest() -> Int32 {
     check("sanitize converts simplified gan", Translator.sanitize("v. 干扰；妨碍", for: enWord)?.contains("干擾") == true)
     check("shouldConvert traditional false", !Translator.shouldConvert("干擾"))
     check("shouldConvert simplified true", Translator.shouldConvert("干扰"))
-    check("weak word no han", Translator.isWeakWordResult("interjection"))
-    check("weak word usage only", Translator.isWeakWordResult("感嘆詞（用於打招呼或引起注意）"))
-    check("weak word pos only", Translator.isWeakWordResult("感嘆詞"))
-    check("strong word result", !Translator.isWeakWordResult("你好；餵"))
+    check("weak word no han", Translator.isWeakWordResult("interjection", source: "hello"))
+    check("weak word usage only", Translator.isWeakWordResult("感嘆詞（用於打招呼或引起注意）", source: "hello"))
+    check("weak word pos only", Translator.isWeakWordResult("感嘆詞", source: "hello"))
+    check("strong word result", !Translator.isWeakWordResult("你好；餵", source: "hello"))
+    check("noun exact pos is valid", !Translator.isWeakWordResult("名詞", source: "noun"))
+    check("verb exact pos is valid", !Translator.isWeakWordResult("動詞", source: "verb"))
+    check("adverb exact pos is valid", !Translator.isWeakWordResult("副詞", source: "adverb"))
+    check("interjection exact pos is valid", !Translator.isWeakWordResult("感嘆詞", source: "interjection"))
     // 查 noun/adverb 這類詞時，答案本身就是詞性名稱，不應觸發 weak 重試
     check("grammar term noun", Translator.isGrammarTerm("noun"))
     check("grammar term case and space", Translator.isGrammarTerm("  Adverb "))
@@ -177,6 +181,23 @@ func runSelfTest() -> Int32 {
     check("finish reason text", Translator.contentResponse(from: finishJSON)?.text == "hello")
     let longSanitizeText = String(repeating: "字", count: 2000)
     check("sanitize does not hard-cut 1600", Translator.sanitize(longSanitizeText, for: jaText)?.count == 2000)
+    check("timeout grows with budget", Translator.timeout(for: 4000) >= 80)
+    check("timeout floor", Translator.timeout(for: 600) >= 20)
+    let copyDefault = CardContent(direction: "英 → 中", source: "hi", result: "你好", state: .success, kind: .text)
+    check("copyText defaults to result", copyDefault.copyText == "你好")
+    let copyExplicit = CardContent(direction: "英 → 中", source: "hi", result: "（已截斷）\n你好", state: .success, kind: .text, copyText: "你好")
+    check("copyText strips notice", copyExplicit.copyText == "你好")
+    let longCard = CardView(maxWidth: 560)
+    longCard.configure(CardContent(
+        direction: "英 → 中",
+        source: "long",
+        result: String(repeating: "字", count: 22_000),
+        state: .success,
+        kind: .text,
+        copyText: String(repeating: "字", count: 22_000)
+    ))
+    let longCardSize = longCard.measure()
+    check("long card preview is bounded", longCardSize.height < 400)
 
     // 設定夾制
     var settings = AppSettings()

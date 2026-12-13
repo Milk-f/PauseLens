@@ -12,13 +12,17 @@ struct CardContent {
     let result: String
     let state: CardState
     let kind: SelectionKind
+    /// 完整、未加「已截斷」提示的譯文；用於複製與完整視窗。
+    let copyText: String
 
-    init(direction: String, source: String, result: String, state: CardState, kind: SelectionKind = .word) {
+    init(direction: String, source: String, result: String, state: CardState,
+         kind: SelectionKind = .word, copyText: String? = nil) {
         self.direction = direction
         self.source = source
         self.result = result
         self.state = state
         self.kind = kind
+        self.copyText = copyText ?? result
     }
 }
 
@@ -33,6 +37,10 @@ final class CardView: NSView {
     private let directionLabel = NSTextField(labelWithString: "")
     private let sourceLabel = NSTextField(labelWithString: "")
     private let resultLabel = NSTextField(wrappingLabelWithString: "")
+    private let footerLabel = NSTextField(labelWithString: "")
+    private var lastContent: CardContent?
+    private var pinned = false
+    private static let previewLimit = 800
 
     var maxWidth: CGFloat {
         didSet { needsLayout = true }
@@ -67,6 +75,7 @@ final class CardView: NSView {
         addSubview(directionLabel)
         addSubview(sourceLabel)
         addSubview(resultLabel)
+        addSubview(footerLabel)
 
         directionLabel.font = .systemFont(ofSize: 10, weight: .semibold)
         directionLabel.textColor = NSColor.white.withAlphaComponent(0.55)
@@ -86,6 +95,12 @@ final class CardView: NSView {
         resultLabel.maximumNumberOfLines = 3
         resultLabel.cell?.wraps = true
         resultLabel.cell?.isScrollable = false
+
+        footerLabel.font = .systemFont(ofSize: 10, weight: .medium)
+        footerLabel.textColor = NSColor.white.withAlphaComponent(0.45)
+        footerLabel.lineBreakMode = .byTruncatingTail
+        footerLabel.maximumNumberOfLines = 1
+        footerLabel.isHidden = true
     }
 
     required init?(coder: NSCoder) {
@@ -93,9 +108,13 @@ final class CardView: NSView {
     }
 
     func configure(_ content: CardContent) {
+        lastContent = content
         directionLabel.stringValue = content.direction
         sourceLabel.stringValue = content.source
-        resultLabel.stringValue = content.result
+        let fullResult = content.result
+        resultLabel.stringValue = fullResult.count > Self.previewLimit
+            ? String(fullResult.prefix(Self.previewLimit)) + "…"
+            : fullResult
 
         let isText = content.kind == .text
         sourceLabel.font = isText
@@ -118,7 +137,38 @@ final class CardView: NSView {
             resultLabel.textColor = .systemOrange
         }
         resultLabel.maximumNumberOfLines = isText ? 6 : 3
+        footerLabel.isHidden = content.state != .success
+        updateFooter()
         needsLayout = true
+    }
+
+    func setPinned(_ value: Bool) {
+        pinned = value
+        updateFooter()
+        needsLayout = true
+    }
+
+    private func updateFooter() {
+        guard let content = lastContent, content.state == .success else {
+            footerLabel.stringValue = ""
+            footerLabel.isHidden = true
+            return
+        }
+        let count = content.copyText.count
+        if content.kind == .text {
+            footerLabel.stringValue = pinned
+                ? "📌 已釘住 · 共 \(count) 字 · ⌥C 複製 · ⌥P 取消"
+                : "共 \(count) 字 · ⌥C 複製 · ⌥P 釘住 · 點卡片看全文"
+        } else {
+            footerLabel.stringValue = pinned
+                ? "📌 已釘住 · ⌥C 複製 · ⌥P 取消"
+                : "⌥C 複製 · ⌥P 釘住 · 點卡片看全文"
+        }
+        footerLabel.isHidden = false
+    }
+
+    private var footerHeight: CGFloat {
+        footerLabel.isHidden ? 0 : 16
     }
 
     override func layout() {
@@ -141,6 +191,10 @@ final class CardView: NSView {
         let (_, resultHeight) = measureResult()
         y -= resultHeight
         resultLabel.frame = NSRect(x: p, y: y, width: width, height: resultHeight)
+        if footerHeight > 0 {
+            y -= footerHeight
+            footerLabel.frame = NSRect(x: p, y: y, width: width, height: 12)
+        }
     }
 
     func measure() -> NSSize {
@@ -149,7 +203,7 @@ final class CardView: NSView {
         let directionWidth = ceil(directionLabel.intrinsicContentSize.width)
         let contentWidth = max(directionWidth, max(sourceWidth, resultWidth))
         let width = min(maxWidth, max(Self.minWidth, contentWidth + Self.padding * 2))
-        let height = Self.padding + 12 + 4 + sourceHeight + 6 + resultHeight + Self.padding
+        let height = Self.padding + 12 + 4 + sourceHeight + 6 + resultHeight + footerHeight + Self.padding
         return NSSize(width: ceil(width), height: ceil(height))
     }
 
@@ -189,8 +243,11 @@ final class OverlayPanel: NSPanel {
     private let card: CardView
     private var hideWork: DispatchWorkItem?
     private var visibilityToken = 0
+    private var currentDisplayMs = 10_000
 
     private(set) var lastContent: CardContent?
+    private(set) var isPinned = false
+    var onOpenDetails: (() -> Void)?
 
     init(store: SettingsStore) {
         self.store = store
@@ -205,7 +262,7 @@ final class OverlayPanel: NSPanel {
         isFloatingPanel = true
         level = .statusBar
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
-        ignoresMouseEvents = true
+        ignoresMouseEvents = false
         hasShadow = true
         isOpaque = false
         backgroundColor = .clear
@@ -214,6 +271,8 @@ final class OverlayPanel: NSPanel {
         becomesKeyOnlyIfNeeded = true
         animationBehavior = .none
         contentView = card
+        let click = NSClickGestureRecognizer(target: self, action: #selector(cardClicked))
+        card.addGestureRecognizer(click)
     }
 
     override var canBecomeKey: Bool { false }
@@ -244,19 +303,62 @@ final class OverlayPanel: NSPanel {
             alphaValue = 1
         }
 
-        let duration = displayMs ?? store.value.displayMs
+        currentDisplayMs = displayMs ?? store.value.displayMs
+        if isPinned {
+            card.setPinned(true)
+        } else {
+            scheduleHide(token: token, after: currentDisplayMs)
+        }
+    }
+
+    private func scheduleHide(token: Int, after: Int) {
+        hideWork?.cancel()
         let work = DispatchWorkItem { [weak self] in
-            guard let self, token == self.visibilityToken else { return }
+            guard let self, token == self.visibilityToken, !self.isPinned else { return }
             self.fadeOut()
         }
         hideWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(duration), execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(after), execute: work)
+    }
+
+    func hideIfNotPinned() {
+        guard !isPinned else { return }
+        hideNow()
+    }
+
+    func togglePinned() {
+        if !isVisible, let content = lastContent {
+            show(content: content, displayMs: currentDisplayMs)
+            setPinned(true)
+        } else {
+            setPinned(!isPinned)
+        }
+    }
+
+    func setPinned(_ value: Bool) {
+        isPinned = value
+        card.setPinned(value)
+        if value {
+            hideWork?.cancel()
+            hideWork = nil
+        } else if isVisible {
+            visibilityToken += 1
+            scheduleHide(token: visibilityToken, after: currentDisplayMs)
+        }
+    }
+
+    @objc private func cardClicked() {
+        onOpenDetails?()
     }
 
     func hideNow() {
         visibilityToken += 1
         hideWork?.cancel()
         hideWork = nil
+        if isPinned {
+            isPinned = false
+            card.setPinned(false)
+        }
         orderOut(nil)
     }
 

@@ -1,5 +1,6 @@
 import AppKit
 import ApplicationServices
+import Carbon
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, SelectionWatcherDelegate, AppWindowActions {
     private let store = SettingsStore()
@@ -9,13 +10,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Select
     private var translator: Translator!
     private var mainWindow: MainWindowController!
     private var settingsWindow: SettingsWindowController!
+    private var resultWindow: ResultWindowController!
 
     private var gate = TranslationGate()
     private var lastErrorAt: Date?
-    private var lastTranslation: (source: String, result: String, direction: String, kind: SelectionKind)?
+    private var lastTranslation: (source: String, display: String, copyText: String, direction: String, kind: SelectionKind)?
+    private var hotKeyRefs: [EventHotKeyRef] = []
+    private var hotKeyHandler: EventHandlerRef?
+    private var localKeyMonitor: Any?
+    private var globalEscMonitor: Any?
 
     private var appVersion: String {
-        (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "1.2.2"
+        (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "1.2.3"
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -24,6 +30,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Select
 
         store.value.save()
         overlay = OverlayPanel(store: store)
+        resultWindow = ResultWindowController()
+        overlay.onOpenDetails = { [weak self] in self?.showResultWindow() }
+        resultWindow.onPinToggle = { [weak self] pinned in
+            guard let self else { return }
+            if pinned {
+                if !self.overlay.isVisible, let content = self.resultWindow.content {
+                    self.overlay.show(content: content)
+                }
+                self.overlay.setPinned(true)
+            } else {
+                self.overlay.setPinned(false)
+            }
+        }
+        setupHotKeys()
         translator = Translator(store: store)
         watcher = SelectionWatcher(store: store)
         watcher.delegate = self
@@ -35,7 +55,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Select
         settingsWindow = SettingsWindowController(store: store)
         settingsWindow.actions = self
         mainWindow.show()
-
         Log.shared.write("app launched version=\(appVersion)")
 
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
@@ -60,7 +79,73 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Select
     func applicationWillTerminate(_ notification: Notification) {
         watcher?.stop()
         overlay?.hideNow()
+        removeHotKeys()
         Log.shared.write("app terminated")
+    }
+
+    private func setupHotKeys() {
+        var eventType = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        let userData = Unmanaged.passUnretained(self).toOpaque()
+        InstallEventHandler(GetApplicationEventTarget(), { _, event, userData in
+            guard let event, let userData else { return noErr }
+            var hotKeyID = EventHotKeyID()
+            let err = GetEventParameter(
+                event,
+                EventParamName(kEventParamDirectObject),
+                EventParamType(typeEventHotKeyID),
+                nil,
+                MemoryLayout<EventHotKeyID>.size,
+                nil,
+                &hotKeyID
+            )
+            guard err == noErr else { return err }
+            let delegate = Unmanaged<AppDelegate>.fromOpaque(userData).takeUnretainedValue()
+            DispatchQueue.main.async {
+                if hotKeyID.id == 1 {
+                    delegate.copyCurrentResult()
+                } else if hotKeyID.id == 2 {
+                    delegate.togglePinned()
+                }
+            }
+            return noErr
+        }, 1, &eventType, userData, &hotKeyHandler)
+
+        let signature = OSType(0x574C4E53) // 'WLNS'
+        for (id, key) in [(UInt32(1), UInt32(kVK_ANSI_C)), (UInt32(2), UInt32(kVK_ANSI_P))] {
+            var ref: EventHotKeyRef?
+            let hotKeyID = EventHotKeyID(signature: signature, id: id)
+            RegisterEventHotKey(key, UInt32(optionKey), hotKeyID, GetApplicationEventTarget(), 0, &ref)
+            if let ref { hotKeyRefs.append(ref) }
+        }
+
+        localKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            if event.keyCode == 53 {
+                self?.escapePressed()
+                return nil
+            }
+            return event
+        }
+        globalEscMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard event.keyCode == 53 else { return }
+            DispatchQueue.main.async { self?.escapePressed(global: true) }
+        }
+    }
+
+    private func removeHotKeys() {
+        for ref in hotKeyRefs { UnregisterEventHotKey(ref) }
+        hotKeyRefs.removeAll()
+        if let handler = hotKeyHandler {
+            RemoveEventHandler(handler)
+            hotKeyHandler = nil
+        }
+        if let monitor = localKeyMonitor {
+            NSEvent.removeMonitor(monitor)
+            localKeyMonitor = nil
+        }
+        if let monitor = globalEscMonitor {
+            NSEvent.removeMonitor(monitor)
+            globalEscMonitor = nil
+        }
     }
 
     // MARK: - 主選單
@@ -128,6 +213,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Select
         let last = item("↻ 顯示上次結果", #selector(showLast(_:)))
         last.isEnabled = lastTranslation != nil
         menu.addItem(last)
+        let detail = item("完整譯文…", #selector(showResultWindowMenu(_:)))
+        detail.isEnabled = lastTranslation != nil
+        menu.addItem(detail)
+        let copy = item("⌥C 複製譯文", #selector(copyResultMenu(_:)))
+        copy.isEnabled = lastTranslation != nil
+        menu.addItem(copy)
+        let pin = item(overlay?.isPinned == true ? "⌥P 取消釘住" : "⌥P 釘住", #selector(togglePinMenu(_:)))
+        pin.isEnabled = lastTranslation != nil
+        menu.addItem(pin)
         menu.addItem(.separator())
 
         let trusted = AXIsProcessTrusted()
@@ -208,15 +302,68 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Select
 
     @objc private func showLast(_ sender: Any?) {
         guard let last = lastTranslation else { return }
-        overlay.show(
-            content: CardContent(
-                direction: last.direction,
-                source: last.source,
-                result: last.result,
-                state: .success,
-                kind: last.kind
-            )
+        overlay.show(content: lastCardContent(last))
+    }
+
+    @objc private func showResultWindowMenu(_ sender: Any?) {
+        showResultWindow()
+    }
+
+    @objc private func copyResultMenu(_ sender: Any?) {
+        copyCurrentResult()
+    }
+
+    @objc private func togglePinMenu(_ sender: Any?) {
+        togglePinned()
+    }
+
+    private func lastCardContent(_ last: (source: String, display: String, copyText: String, direction: String, kind: SelectionKind)) -> CardContent {
+        CardContent(
+            direction: last.direction,
+            source: last.source,
+            result: last.display,
+            state: .success,
+            kind: last.kind,
+            copyText: last.copyText
         )
+    }
+
+    private func currentCardContent() -> CardContent? {
+        if let content = overlay.lastContent { return content }
+        if let last = lastTranslation { return lastCardContent(last) }
+        return nil
+    }
+
+    private func showResultWindow() {
+        guard let content = currentCardContent() else { NSSound.beep(); return }
+        resultWindow.show(content: content, pinned: overlay.isPinned)
+    }
+
+    private func copyCurrentResult() {
+        guard let content = currentCardContent() else { NSSound.beep(); return }
+        let pb = NSPasteboard.general
+        pb.clearContents()
+        pb.setString(content.copyText, forType: .string)
+        NSSound(named: "Tink")?.play()
+        Log.shared.write("copied translation chars=\(content.copyText.count)")
+    }
+
+    private func togglePinned() {
+        if !overlay.isVisible, let content = currentCardContent() {
+            overlay.show(content: content)
+        }
+        overlay.togglePinned()
+        resultWindow?.setPinned(overlay.isPinned)
+        Log.shared.write("pinned=\(overlay.isPinned)")
+    }
+
+    private func escapePressed(global: Bool = false) {
+        if global, !overlay.isVisible, resultWindow?.window?.isVisible != true { return }
+        if resultWindow?.window?.isVisible == true {
+            resultWindow.closePanel()
+        }
+        overlay.hideNow()
+        resultWindow?.setPinned(false)
     }
 
     @objc private func permissionMenuAction(_ sender: Any?) {
@@ -320,29 +467,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Select
                 guard let self else { return }
                 let latest = self.gate.canStore(generation)
                 switch result {
-                case .success(let text):
+                case .success(let output):
+                    let text: String
+                    if output.truncated {
+                        text = input.isWord
+                            ? output.text + "…"
+                            : "（譯文過長，已截斷）\n" + output.text
+                    } else {
+                        text = output.text
+                    }
                     // F03：即使選取已消失，結果仍要落地，只有浮層顯示受 gate 控制。
+                    let card = CardContent(
+                        direction: direction,
+                        source: input.text,
+                        result: text,
+                        state: .success,
+                        kind: input.kind,
+                        copyText: output.text
+                    )
                     if latest {
                         self.lastErrorAt = nil
-                        self.lastTranslation = (input.text, text, direction, input.kind)
+                        self.lastTranslation = (input.text, text, output.text, direction, input.kind)
                     }
                     guard self.gate.canDisplay(generation) else {
                         Log.shared.write("result saved without overlay \(input.kind.rawValue) latest=\(latest) len=\(text.count)")
                         return
                     }
-                    self.overlay.show(
-                        content: CardContent(
-                            direction: direction,
-                            source: input.text,
-                            result: text,
-                            state: .success,
-                            kind: input.kind
-                        )
-                    )
+                    self.overlay.show(content: card)
                 case .failure(let error):
                     if latest { self.lastErrorAt = Date() }
+                    Log.shared.write("translate failed \(input.kind.rawValue) latest=\(latest) error=\(error.localizedDescription)")
                     guard self.gate.canDisplay(generation) else { return }
-                    Log.shared.write("translate failed \(input.kind.rawValue) error=\(error.localizedDescription)")
                     self.overlay.show(
                         content: CardContent(
                             direction: direction,
@@ -367,6 +522,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Select
     func selectionWatcherDidLoseSelection(_ watcher: SelectionWatcher) {
         // F03：失去選取只收起浮層，不作廢進行中的請求，也不丟棄結果。
         gate.loseSelection()
-        overlay.hideNow()
+        overlay.hideIfNotPinned()
     }
 }

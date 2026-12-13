@@ -23,16 +23,18 @@ func runTranslateCLI(word raw: String, context: String?) -> Int32 {
 
     translator.translate(input: input, context: context) { result in
         switch result {
-        case .success(let text): output = text
+        case .success(let result): output = result.text
         case .failure(let error): failure = error
         }
         semaphore.signal()
     }
 
-    if semaphore.wait(timeout: .now() + 30) == .timedOut {
+    if semaphore.wait(timeout: .now() + 180) == .timedOut {
+        Log.shared.flush()
         print("ERROR: timeout")
         return 3
     }
+    Log.shared.flush()
     if let output {
         print("\(input.directionLabel)  \(input.text) → \(output)")
         return 0

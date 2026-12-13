@@ -43,6 +43,11 @@ final class Log {
         }
     }
 
+    /// Wait for queued writes; CLI paths call this before exit.
+    func flush() {
+        queue.sync {}
+    }
+
     func recentLines(limit: Int) -> [String] {
         guard let text = try? String(contentsOf: fileURL, encoding: .utf8) else { return [] }
         let lines = text.split(separator: "\n", omittingEmptySubsequences: true).map(String.init)

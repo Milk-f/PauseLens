@@ -52,6 +52,12 @@ rm -f "$ZIP" "$DMG"
 # Standard drag-to-Applications DMG; no installer script, no admin password.
 ln -s /Applications "$RELEASE/Applications"
 hdiutil create -volname "WordLens" -srcfolder "$RELEASE" -ov -format UDZO "$DMG" >/dev/null
+if [[ "${WORDLENS_NOTARIZE:-0}" == "1" ]]; then
+  echo "==> Notarizing DMG"
+  xcrun notarytool submit "$DMG" --keychain-profile "${NOTARY_PROFILE:?}" --wait
+  xcrun stapler staple "$DMG"
+  xcrun stapler validate "$DMG"
+fi
 
 echo "==> Built:"
 shasum -a 256 "$ZIP" "$DMG"

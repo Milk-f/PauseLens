@@ -293,7 +293,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         let openSettings = UIComponents.button("開啟系統設定", target: self, action: #selector(openAccessibilitySettings))
         let logs = UIComponents.link("開啟日誌", target: self, action: #selector(openLogs))
         let diagnostics = UIComponents.link("執行診斷", target: self, action: #selector(runDiagnostics))
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.2.2"
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.2.3"
         versionLabel.stringValue = "WordLens \(version) · MIT License"
         versionLabel.font = .systemFont(ofSize: 11)
         versionLabel.textColor = .secondaryLabelColor
@@ -434,8 +434,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
                 guard let self else { return }
                 self.testButton.isEnabled = true
                 switch result {
-                case .success(let text):
-                    let preview = text.count > 40 ? String(text.prefix(40)) + "…" : text
+                case .success(let output):
+                    let preview = output.text.count > 40 ? String(output.text.prefix(40)) + "…" : output.text
                     self.setAIStatus("連線成功：\(preview)", error: false)
                 case .failure(let error):
                     self.setAIStatus("連線失敗：\(error.localizedDescription)", error: true)

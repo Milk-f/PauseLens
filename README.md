@@ -10,6 +10,7 @@
 - **正確性**：繁體轉換只在模型真的輸出簡體時觸發，`干擾` 不再被改成 `乾擾`
 - **結果不丟**：失去選取只收起浮層，已完成的譯文仍保存，選單「顯示上次結果」可叫回
 - **長文完整**：1000 字長文依長度給 token 預算；`finish_reason=length` 會自動加倍重試，仍截斷才提示且不寫快取
+- **拿得走**：點浮層開完整譯文視窗（可選取／滾動／複製）；⌥C 複製、⌥P 釘住、Esc 關閉；卡片底部顯示字數
 - 不需要選擇「哪個 App」；也不用每句按快捷鍵
 
 ![主視窗](docs/control-window.png)
@@ -30,12 +31,14 @@
 - **任何選取**：單詞、片語、句子、段落（上限 1000 字）
 - **任何語言**：自動偵測日文、韓文、俄文、泰文、法文、德文、西班牙文等
 - 自動判斷：中英單詞用詞典格式；句子／段落／其他語言用整段翻譯 prompt
-- 浮層固定螢幕左上角、不搶焦點、可自動隱藏
+- 浮層固定螢幕左上角、不搶焦點、可自動隱藏；釘住後不消失
+- 點卡片開完整譯文視窗；可選取、滾動、複製全文
+- `⌥C` 複製純譯文（不含「已截斷」提示）、`⌥P` 釘住／取消、`Esc` 關閉
 - 主視窗只留日常操作；進階設定收在獨立「設定」視窗
 - 主視窗／Dock／選單列三種入口
 - API Key 存 macOS Keychain；模型／API URL 可直接在設定改
 - 密碼欄位自動忽略；不記錄鍵盤、不截圖
-- 114 項純函式 self-test；無第三方依賴、無遙測
+- 128 項純函式 self-test；無第三方依賴、無遙測
 
 ## 系統需求
 
@@ -46,7 +49,7 @@
 
 ## 安裝（一般使用者）
 
-1. 到 [Releases](https://github.com/Milk-f/WordLens/releases/latest) 下載 `WordLens-1.2.2.dmg`（推薦）或 `WordLens-1.2.2-universal.zip`。
+1. 到 [Releases](https://github.com/Milk-f/WordLens/releases/latest) 下載 `WordLens-1.2.3.dmg`（推薦）或 `WordLens-1.2.3-universal.zip`。
 2. 打開 DMG，把 **WordLens** 拖進 `Applications`。
    - 用 zip 的話：解壓後把 `WordLens.app` 拖進 `Applications`。
 3. 到 `Applications`，**右鍵 WordLens → 打開**（第一次 Gatekeeper 會攔，按「打開」）。
@@ -164,7 +167,7 @@ open /Applications/WordLens.app
 ## 命令列
 
 ```bash
-# 純函式測試（114 項）
+# 純函式測試（128 項）
 dist/WordLens.app/Contents/MacOS/WordLens --selftest
 
 # 直接翻譯（會呼叫 API）
@@ -238,7 +241,7 @@ WordLens/
 |---|---|
 | 安裝後第一次打不開 | 到 `Applications` 右鍵 WordLens → 打開（Gatekeeper）；只需一次 |
 | 選字後完全沒反應 | 主視窗看權限是否已授權；看 `~/Library/Logs/WordLens/wordlens.log` |
-| 日文／韓文／俄文／泰文 | 1.2.2 起會自動偵測並翻成繁中；若仍無反應，回報 App 名稱與選取文字 |
+| 日文／韓文／俄文／泰文 | 1.2.3 起會自動偵測並翻成繁中；若仍無反應，回報 App 名稱與選取文字 |
 | 某個 App 選字沒反應 | 該 App 可能不提供 AX 選取文字（部分 Electron／遠端桌面）；不會用 Cmd+C 模擬，避免碰到密碼 |
 | 密碼欄位 | 已自動忽略；不會翻譯 |
 | 選取超過 1000 字 | 不會送出；請縮短選取 |

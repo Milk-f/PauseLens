@@ -35,7 +35,7 @@ cd WordLens
 檢查 DMG：
 
 ```bash
-hdiutil attach -nobrowse -readonly dist/WordLens-1.2.2.dmg
+hdiutil attach -nobrowse -readonly dist/WordLens-1.2.3.dmg
 ls -la /Volumes/WordLens
 hdiutil detach /Volumes/WordLens
 ```
@@ -43,14 +43,14 @@ hdiutil detach /Volumes/WordLens
 發佈：
 
 ```bash
-git tag -a v1.2.2 -m "WordLens 1.2.2"
-git push origin v1.2.2
+git tag -a v1.2.3 -m "WordLens 1.2.3"
+git push origin v1.2.3
 ```
 
 在 GitHub Release 上傳：
 
-- `WordLens-1.2.2-universal.zip`
-- `WordLens-1.2.2.dmg`
+- `WordLens-1.2.3-universal.zip`
+- `WordLens-1.2.3.dmg`
 - 另可附上 source zip
 
 Release notes 請列出 SHA-256、安裝步驟、已知限制（未 notarized）。
