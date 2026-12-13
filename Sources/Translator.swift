@@ -147,6 +147,7 @@ final class Translator {
                 }
 
                 if attempt < 2, input.isWord, input.sourceCode == "en", input.targetCode == "zh-Hant",
+                   !Self.isGrammarTerm(input.text),
                    Self.isWeakWordResult(cleaned) {
                     Log.shared.write("API weak word result; retrying word=\(input.text)")
                     var strict = messages
@@ -356,6 +357,18 @@ final class Translator {
         }
         return false
     }
+
+    /// 有些英文單詞的「正確答案」本身就是詞性名稱（noun → 名詞、adverb → 副詞），
+    /// 這時回傳值會被 isWeakWordResult 誤判，導致白打兩次重試。查這類詞時跳過 weak 重試。
+    static func isGrammarTerm(_ s: String) -> Bool {
+        grammarTerms.contains(s.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
+    }
+
+    static let grammarTerms: Set<String> = [
+        "noun", "verb", "adjective", "adverb", "pronoun", "preposition",
+        "conjunction", "interjection", "article", "determiner", "particle",
+        "auxiliary", "tense", "plural", "singular"
+    ]
 
     /// 只在模型真的輸出簡體時才轉繁體。
     /// ICU 的 Hans→Hant 是字元級轉換，會把「干擾」的「干」改成「乾」；

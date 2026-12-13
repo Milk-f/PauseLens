@@ -145,6 +145,12 @@ func runSelfTest() -> Int32 {
     check("weak word usage only", Translator.isWeakWordResult("感嘆詞（用於打招呼或引起注意）"))
     check("weak word pos only", Translator.isWeakWordResult("感嘆詞"))
     check("strong word result", !Translator.isWeakWordResult("你好；餵"))
+    // 查 noun/adverb 這類詞時，答案本身就是詞性名稱，不應觸發 weak 重試
+    check("grammar term noun", Translator.isGrammarTerm("noun"))
+    check("grammar term case and space", Translator.isGrammarTerm("  Adverb "))
+    check("grammar term interjection", Translator.isGrammarTerm("interjection"))
+    check("not grammar term", !Translator.isGrammarTerm("hello"))
+    check("not grammar term phrase", !Translator.isGrammarTerm("a noun"))
     check("sanitize text keeps paragraphs", Translator.sanitize("Hello.\n\nWorld.", for: jaText)?.contains("\n") == true)
     check("traditional conversion", Translator.traditionalize("字体").contains("體"))
 

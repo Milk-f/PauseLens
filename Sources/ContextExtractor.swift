@@ -90,10 +90,15 @@ enum AXFocus {
 
     static func element() -> AXUIElement? {
         let system = AXUIElementCreateSystemWide()
+        // 目標 App 若卡住（Electron renderer、遠端桌面），AX 呼叫會阻塞主執行緒數秒。
+        // 把訊息逾時縮到 0.25 秒，寧可這一次讀不到，也不要讓整個 App 卡死。
+        _ = AXUIElementSetMessagingTimeout(system, 0.25)
         var value: CFTypeRef?
         let err = AXUIElementCopyAttributeValue(system, kAXFocusedUIElementAttribute as CFString, &value)
         guard err == .success, let v = value, isAXElement(v) else { return nil }
-        return (v as! AXUIElement)
+        let element = (v as! AXUIElement)
+        _ = AXUIElementSetMessagingTimeout(element, 0.25)
+        return element
     }
 
     static func selectedText(_ element: AXUIElement) -> String? {
