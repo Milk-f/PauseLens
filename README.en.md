@@ -1,23 +1,13 @@
-# WordLens (單詞鏡)
+# PauseLens (單詞鏡)
 
-A small macOS helper that translates **any text selected in any app**. Select text, pause for 2 seconds, and an AI translation card appears in the top-left corner of the screen.
+A small macOS helper that translates **any text selected in any app**. Select text, pause for 3 seconds (configurable to 2 seconds), and an AI translation card appears in the top-left corner of the screen.
+
+![Demo](docs/demo.gif)
 
 - **Single word** → dictionary-style result (e.g. `格式` / `layout: 佈局`)
 - **Sentence / paragraph** → full translation
 - **Multi-language** → Japanese, Korean, Russian, Thai, French, German, Spanish and more are auto-detected and translated into Traditional Chinese
 - No per-app setting: it works system-wide by default
-
-![Main window](docs/control-window.png)
-
-![Settings](docs/settings-window.png)
-
-![Full result window](docs/result-window.png)
-
-![Word card](docs/overlay-live.png)
-
-![Sentence card](docs/overlay-text.png)
-
-![Japanese card](docs/overlay-ja.png)
 
 ## Features
 
@@ -46,11 +36,12 @@ A small macOS helper that translates **any text selected in any app**. Select te
 
 ## Install (end users)
 
-1. Download `WordLens-1.2.4.dmg` (recommended) or `WordLens-1.2.4-universal.zip` from [Releases](https://github.com/Milk-f/WordLens/releases/latest).
-2. Open the DMG and drag **WordLens** into `Applications`.
-   - For the zip: unzip and drag `WordLens.app` into `Applications`.
-3. In `Applications`, **right-click WordLens → Open** (Gatekeeper asks once).
-4. Enable **單詞鏡** under **System Settings › Privacy & Security › Accessibility**.
+1. Download `PauseLens-1.2.5.dmg` (recommended) or `PauseLens-1.2.5-universal.zip` from [Releases](https://github.com/Milk-f/PauseLens/releases/latest).
+2. Open the DMG and drag **PauseLens** into `Applications`.
+   - For the zip: unzip and drag `PauseLens.app` into `Applications`.
+   - If you previously installed `WordLens.app`, quit and remove it before installing the new app.
+3. In `Applications`, **right-click PauseLens → Open** (Gatekeeper asks once).
+4. Enable **PauseLens** under **System Settings › Privacy & Security › Accessibility**.
 5. Open **Settings › AI 模型** and enter your API key.
 
 No installer script, no admin password, no `git clone`, no build, no manual certificate creation.
@@ -60,11 +51,11 @@ No installer script, no admin password, no `git clone`, no build, no manual cert
 ## Build from source (developers)
 
 ```bash
-git clone https://github.com/Milk-f/WordLens.git
-cd WordLens
+git clone https://github.com/Milk-f/PauseLens.git
+cd PauseLens
 ./build.sh          # universal build; requires Command Line Tools
-ditto dist/WordLens.app /Applications/WordLens.app
-open /Applications/WordLens.app
+ditto dist/PauseLens.app /Applications/PauseLens.app
+open /Applications/PauseLens.app
 ```
 
 An ad-hoc signed self-build may not get a stable Accessibility grant on macOS 26/27; see [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md). To create release artifacts, run `./package.sh` (requires the local signing certificate).
@@ -75,7 +66,7 @@ An ad-hoc signed self-build may not get a stable Accessibility grant on macOS 26
 
 1. Click **需要輔助使用權限 ›** in the main window.
 2. In **Settings › 權限與進階**, click **要求權限**, then **開啟系統設定**.
-3. Enable **單詞鏡** under **System Settings › Privacy & Security › Accessibility**.
+3. Enable **PauseLens** under **System Settings › Privacy & Security › Accessibility**.
 4. Return to any app and select text.
 
 macOS 26/27 has no “+” button in this list and no longer shows the legacy prompt; the app must request access first.
@@ -106,19 +97,19 @@ Output language defaults to **Auto**: Chinese→English, everything else→Tradi
 
 ## Configuration
 
-`~/Library/Application Support/WordLens/config.json` is created on first launch. Key options: `debounceMs`, `displayMs`, `targetLanguage`, `useContext`, `baseURL`, `model`, `apiKeyName`. Selections over 1000 characters are ignored.
+`~/Library/Application Support/WordLens/config.json` is created on first launch. The folder name is kept from the previous name for upgrade compatibility. Key options: `debounceMs`, `displayMs`, `targetLanguage`, `useContext`, `baseURL`, `model`, `apiKeyName`. Selections over 1000 characters are ignored.
 
 ## CLI
 
 ```bash
-dist/WordLens.app/Contents/MacOS/WordLens --selftest
-dist/WordLens.app/Contents/MacOS/WordLens --translate "格式"
-dist/WordLens.app/Contents/MacOS/WordLens --translate "This is a sentence."
-dist/WordLens.app/Contents/MacOS/WordLens --translate "ありがとう"
-dist/WordLens.app/Contents/MacOS/WordLens --translate "감사합니다"
-dist/WordLens.app/Contents/MacOS/WordLens --translate "спасибо"
-dist/WordLens.app/Contents/MacOS/WordLens --translate "สวัสดี"
-dist/WordLens.app/Contents/MacOS/WordLens --preview ja --out dist/preview-ja.png
+dist/PauseLens.app/Contents/MacOS/PauseLens --selftest
+dist/PauseLens.app/Contents/MacOS/PauseLens --translate "格式"
+dist/PauseLens.app/Contents/MacOS/PauseLens --translate "This is a sentence."
+dist/PauseLens.app/Contents/MacOS/PauseLens --translate "ありがとう"
+dist/PauseLens.app/Contents/MacOS/PauseLens --translate "감사합니다"
+dist/PauseLens.app/Contents/MacOS/PauseLens --translate "спасибо"
+dist/PauseLens.app/Contents/MacOS/PauseLens --translate "สวัสดี"
+dist/PauseLens.app/Contents/MacOS/PauseLens --preview ja --out dist/preview-ja.png
 ```
 
 ## Privacy & security

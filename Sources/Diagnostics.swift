@@ -5,7 +5,7 @@ enum Diagnostics {
     static func report(store: SettingsStore) -> String {
         var lines: [String] = []
         let version = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "dev"
-        lines.append("WordLens diagnostics")
+        lines.append("PauseLens diagnostics")
         lines.append("time: \(ISO8601DateFormatter().string(from: Date()))")
         lines.append("version: \(version)")
         lines.append("os: \(ProcessInfo.processInfo.operatingSystemVersionString)")

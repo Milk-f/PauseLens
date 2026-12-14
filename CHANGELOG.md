@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.2.5 — 2026-12-14
+
+### 改名與文件
+- 對外專案／英文名稱由 WordLens 改為 **PauseLens**（保留中文名「單詞鏡」）；GitHub repo、App 檔名、App 顯示名稱、封裝產物與文件一併更新
+- 更新 GitHub repo 名稱與相關連結（舊連結由 GitHub 轉址）
+- 新增 README 的落地頁文案、10 秒示範 GIF、`llms.txt`
+- 移除過時的舊截圖（舊品牌、舊秒數）
+
+### 文案與版本
+- App 內「停手 2 秒」字樣改為「停手 3 秒（可調 2 秒）」；與實際預設 3 秒一致
+- 對外口徑改為「不搶焦點／不切窗」；維持「需自備 API Key、軟體免費」的表述
+- 版本號 1.2.5（build 8）
+
+> 升級相容：bundle ID（`com.local.wordlens`）、Keychain service、Application Support／Logs 資料夾與本機簽名身分（`WordLens Local Signing`）沿用舊值，以免既有的輔助使用授權、金鑰與設定失效。
+
 ## 1.2.4 — 2026-12-13
 
 ### F05 副作用修正

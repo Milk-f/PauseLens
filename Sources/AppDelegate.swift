@@ -20,7 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Select
     private var localKeyMonitor: Any?
 
     private var appVersion: String {
-        (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "1.2.4"
+        (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "1.2.5"
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -168,13 +168,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Select
         let appItem = NSMenuItem()
         mainMenu.addItem(appItem)
         let appMenu = NSMenu()
-        let about = NSMenuItem(title: "關於單詞鏡", action: #selector(showAbout(_:)), keyEquivalent: "")
+        let about = NSMenuItem(title: "關於 PauseLens", action: #selector(showAbout(_:)), keyEquivalent: "")
         about.target = self
         appMenu.addItem(about)
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "隱藏單詞鏡", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        appMenu.addItem(withTitle: "隱藏 PauseLens", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         appMenu.addItem(.separator())
-        let quit = NSMenuItem(title: "結束單詞鏡", action: #selector(quit(_:)), keyEquivalent: "q")
+        let quit = NSMenuItem(title: "結束 PauseLens", action: #selector(quit(_:)), keyEquivalent: "q")
         quit.target = self
         appMenu.addItem(quit)
         appItem.submenu = appMenu
@@ -206,7 +206,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Select
         if let button = statusItem.button {
             button.title = "譯"
             button.font = NSFont.systemFont(ofSize: 15, weight: .semibold)
-            button.toolTip = "單詞鏡 WordLens — 任何 App 選字翻譯"
+            button.toolTip = "PauseLens（單詞鏡） — 任何 App 選字翻譯"
         }
         let menu = NSMenu()
         menu.delegate = self
@@ -258,7 +258,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Select
         menu.addItem(item("執行診斷…", #selector(runDiagnostics(_:))))
         menu.addItem(item("開啟日誌資料夾", #selector(openLogs(_:))))
         menu.addItem(.separator())
-        menu.addItem(item("關於 WordLens", #selector(showAbout(_:))))
+        menu.addItem(item("關於 PauseLens", #selector(showAbout(_:))))
         menu.addItem(item("結束", #selector(quit(_:))))
     }
 
@@ -396,13 +396,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Select
 
     @objc private func showAbout(_ sender: Any?) {
         let alert = NSAlert()
-        alert.messageText = "單詞鏡 WordLens \(appVersion)"
+        alert.messageText = "PauseLens（單詞鏡） \(appVersion)"
         alert.informativeText = """
-        在任何 App 選取文字，停手 2 秒，螢幕左上角顯示 AI 翻譯。
+        在任何 App 選取文字，停手 3 秒（可調 2 秒），螢幕左上角顯示 AI 翻譯。
         單詞用詞典格式；句子／段落用整段翻譯。
 
-        設定檔：~/Library/Application Support/WordLens/config.json
-        日誌：~/Library/Logs/WordLens/
+        設定檔（沿用舊版資料夾）：~/Library/Application Support/WordLens/config.json
+        日誌（沿用舊版資料夾）：~/Library/Logs/WordLens/
         """
         alert.addButton(withTitle: "好")
         NSApp.activate(ignoringOtherApps: true)

@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 BUILD="$ROOT/.build"
-APP="$ROOT/dist/WordLens.app"
+APP="$ROOT/dist/PauseLens.app"
 CACHE="$BUILD/module-cache"
 
 # Universal binary by default; override with WORDLENS_ARCHS="arm64" for a quick native build.
@@ -17,7 +17,7 @@ mkdir -p "$BUILD" "$CACHE" "$APP/Contents/MacOS" "$APP/Contents/Resources"
 echo "==> Compiling (${WORDLENS_TARGET:-$ARCHS})"
 BINARIES=()
 if [[ -n "${WORDLENS_TARGET:-}" ]]; then
-  OUT="$BUILD/WordLens-single"
+  OUT="$BUILD/PauseLens-single"
   swiftc -O -wmo \
     -target "$WORDLENS_TARGET" \
     -module-cache-path "$CACHE" \
@@ -27,7 +27,7 @@ if [[ -n "${WORDLENS_TARGET:-}" ]]; then
   BINARIES+=("$OUT")
 else
   for ARCH in $ARCHS; do
-    OUT="$BUILD/WordLens-$ARCH"
+    OUT="$BUILD/PauseLens-$ARCH"
     swiftc -O -wmo \
       -target "${ARCH}-apple-macosx14.0" \
       -module-cache-path "$CACHE" \
@@ -39,16 +39,16 @@ else
 fi
 
 if [[ ${#BINARIES[@]} -gt 1 ]]; then
-  lipo -create "${BINARIES[@]}" -output "$BUILD/WordLens"
+  lipo -create "${BINARIES[@]}" -output "$BUILD/PauseLens"
 else
-  cp "${BINARIES[0]}" "$BUILD/WordLens"
+  cp "${BINARIES[0]}" "$BUILD/PauseLens"
 fi
 
 echo "==> Assembling bundle"
-cp "$BUILD/WordLens" "$APP/Contents/MacOS/WordLens"
+cp "$BUILD/PauseLens" "$APP/Contents/MacOS/PauseLens"
 cp "$ROOT/Resources/Info.plist" "$APP/Contents/Info.plist"
 cp "$ROOT/Resources/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
-chmod +x "$APP/Contents/MacOS/WordLens"
+chmod +x "$APP/Contents/MacOS/PauseLens"
 
 IDENTITY="${WORDLENS_CODESIGN_IDENTITY:-WordLens Local Signing}"
 SIGN_ARGS=(--force --identifier com.local.wordlens)
@@ -66,7 +66,7 @@ else
 fi
 codesign --verify --deep --strict "$APP"
 echo "    signed with: $SIGNED_WITH"
-echo "    archs: $(lipo -archs "$APP/Contents/MacOS/WordLens")"
+echo "    archs: $(lipo -archs "$APP/Contents/MacOS/PauseLens")"
 
 echo "==> Linting Info.plist"
 plutil -lint "$APP/Contents/Info.plist"

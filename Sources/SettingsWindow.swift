@@ -110,7 +110,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         let trusted = AXIsProcessTrusted()
         permissionStatus.stringValue = trusted
             ? "輔助使用權限：已授權。可以開始在任何 App 選字翻譯。"
-            : "需要「輔助使用」權限。按「要求權限」讓 macOS 登記，再按「開啟系統設定」勾選「單詞鏡」。"
+            : "需要「輔助使用」權限。按「要求權限」讓 macOS 登記，再按「開啟系統設定」勾選「PauseLens」。"
         permissionStatus.textColor = trusted ? .systemGreen : .systemOrange
     }
 
@@ -293,8 +293,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         let openSettings = UIComponents.button("開啟系統設定", target: self, action: #selector(openAccessibilitySettings))
         let logs = UIComponents.link("開啟日誌", target: self, action: #selector(openLogs))
         let diagnostics = UIComponents.link("執行診斷", target: self, action: #selector(runDiagnostics))
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.2.4"
-        versionLabel.stringValue = "WordLens \(version) · MIT License"
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.2.5"
+        versionLabel.stringValue = "PauseLens \(version) · MIT License"
         versionLabel.font = .systemFont(ofSize: 11)
         versionLabel.textColor = .secondaryLabelColor
 

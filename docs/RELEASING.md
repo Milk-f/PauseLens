@@ -4,9 +4,11 @@
 
 `./package.sh` 會產生：
 
-- `dist/WordLens-<version>-universal.zip`：內含 `WordLens.app`、`README.md`、`LICENSE`
-- `dist/WordLens-<version>.dmg`：App + `Applications` 捷徑 + README + LICENSE（標準拖曳安裝）
-- 兩個檔案的 SHA-256
+- `dist/PauseLens-<version>-universal.zip`：內含 `PauseLens.app`、`README.md`、`LICENSE`
+- `dist/PauseLens-<version>.dmg`：App + `Applications` 捷徑 + README + LICENSE（標準拖曳安裝）
+- 上述兩個檔案的 SHA-256
+
+發佈時另備 `dist/PauseLens-<version>-source.zip`（用 `git archive` 由 tag 產生，見下方）。
 
 App 是 **universal binary**（arm64 + x86_64），並用本機自簽憑證簽名。
 **不安裝腳本、不要求管理員密碼、不跑 `xattr`**；使用者把 App 拖進 `/Applications`，右鍵打開一次。
@@ -14,6 +16,7 @@ App 是 **universal binary**（arm64 + x86_64），並用本機自簽憑證簽�
 ## 前置條件
 
 - 本機 Keychain 內有 `WordLens Local Signing`（或設定 `WORDLENS_CODESIGN_IDENTITY`）。
+- 為保留舊版使用者的 TCC 權限、Keychain 金鑰與設定，bundle ID（`com.local.wordlens`）、簽名身分（`WordLens Local Signing`）與資料夾 `~/Library/Application Support/WordLens`／`~/Library/Logs/WordLens` 沿用舊值。
 - 一般使用者不需要憑證；只有發佈者需要，因為 `package.sh` 會拒絕 ad-hoc 簽名的 App。
 - **同一把憑證必須用於之後所有版本**，否則使用者的 TCC 輔助使用授權與 Keychain 金鑰會失效。
 - 憑證私鑰不要提交到 repo；請在 Keychain 或加密備份中保存。任何拿到私鑰的人都能簽出同身分 App，繼承使用者的 TCC 權限。
@@ -21,7 +24,7 @@ App 是 **universal binary**（arm64 + x86_64），並用本機自簽憑證簽�
 ## 步驟
 
 ```bash
-cd WordLens
+cd PauseLens
 ./package.sh
 ```
 
@@ -35,32 +38,38 @@ cd WordLens
 檢查 DMG：
 
 ```bash
-hdiutil attach -nobrowse -readonly dist/WordLens-1.2.4.dmg
-ls -la /Volumes/WordLens
-hdiutil detach /Volumes/WordLens
+hdiutil attach -nobrowse -readonly dist/PauseLens-1.2.5.dmg
+ls -la /Volumes/PauseLens
+hdiutil detach /Volumes/PauseLens
 ```
 
 發佈：
 
 ```bash
-git tag -a v1.2.4 -m "WordLens 1.2.4"
-git push origin v1.2.4
+git tag -a v1.2.5 -m "PauseLens 1.2.5"
+git push origin v1.2.5
 ```
 
 在 GitHub Release 上傳：
 
-- `WordLens-1.2.4-universal.zip`
-- `WordLens-1.2.4.dmg`
-- 另可附上 source zip
+- `PauseLens-1.2.5-universal.zip`
+- `PauseLens-1.2.5.dmg`
+- `PauseLens-1.2.5-source.zip`
+
+source zip 可用下列指令產生（先 commit、再對 tag 產生）：
+
+```bash
+git archive --format=zip --prefix=PauseLens-1.2.5/ -o dist/PauseLens-1.2.5-source.zip v1.2.5
+```
 
 Release notes 請列出 SHA-256、安裝步驟、已知限制（未 notarized）。
 
 ## 使用者安裝流程
 
 1. 下載 DMG（或 zip）。
-2. 打開 DMG，把 **WordLens** 拖進 `Applications`。
-3. 到 `Applications`，右鍵 WordLens → 打開（Gatekeeper 第一次攔截）。
-4. 在「系統設定 › 私隱與保安 › 輔助使用」勾選「單詞鏡」。
+2. 打開 DMG，把 **PauseLens** 拖進 `Applications`。若已安裝舊版 `WordLens.app`，請先結束並移除舊版。
+3. 到 `Applications`，右鍵 PauseLens → 打開（Gatekeeper 第一次攔截）。
+4. 在「系統設定 › 私隱與保安 › 輔助使用」勾選「PauseLens」。
 5. 到「設定 › AI 模型」填 API Key。
 
 不需要執行腳本、不需要 `sudo`、不需要自建憑證。

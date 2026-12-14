@@ -10,11 +10,11 @@
 
 請使用 GitHub 的 **Private vulnerability reporting**（Repository → Security → Advisories → Report a vulnerability）回報，不要在公開 issue 貼出可利用細節、API 金鑰或個人資料。
 
-回報時請提供：macOS 版本、WordLens 版本、重現步驟、預期/實際行為。若涉及金鑰，請先撤銷該金鑰。
+回報時請提供：macOS 版本、PauseLens 版本、重現步驟、預期/實際行為。若涉及金鑰，請先撤銷該金鑰。
 
 ## 安全模型
 
-WordLens 是一個本機 macOS App，沒有伺服器、沒有帳號系統、沒有自動更新。
+PauseLens 是一個本機 macOS App，沒有伺服器、沒有帳號系統、沒有自動更新。
 
 ### 權限
 
@@ -41,14 +41,14 @@ WordLens 是一個本機 macOS App，沒有伺服器、沒有帳號系統、沒�
 
 ### 日誌
 
-- 日誌位於 `~/Library/Logs/WordLens/wordlens.log`。
+- 日誌位於 `~/Library/Logs/WordLens/wordlens.log`（沿用舊版路徑）。
 - 單詞模式可能包含選中的詞與翻譯結果（方便除錯）；句子／段落模式只記長度與語言，不記全文。**不包含**金鑰或完整上下文（只記長度）。
-- 如不希望保留，可刪除整個 `~/Library/Logs/WordLens`。
+- 如不希望保留，可刪除整個 `~/Library/Logs/WordLens`（沿用舊版路徑）。
 
 ### 網絡端點
 
 - 請使用 **HTTPS** 端點；若把 `baseURL` 改成 HTTP，API 金鑰與選字內容會以明文在網絡傳送（本機 `localhost` 除外）。
-- 不要使用來源不明的預編譯 WordLens；本專案沒有官方預編譯版本，請自行建置或審查原始碼。
+- 不要使用來源不明的預編譯 PauseLens；本專案沒有官方預編譯版本，請自行建置或審查原始碼。
 
 ### 簽名與供應鏈
 

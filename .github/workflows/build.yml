@@ -18,12 +18,12 @@ jobs:
         env:
           WORDLENS_CONFIG: ${{ runner.temp }}/wordlens-config.json
           WORDLENS_LOG_DIR: ${{ runner.temp }}/wordlens-logs
-        run: dist/WordLens.app/Contents/MacOS/WordLens --selftest
+        run: dist/PauseLens.app/Contents/MacOS/PauseLens --selftest
       - name: Verify universal
         run: |
-          lipo -archs dist/WordLens.app/Contents/MacOS/WordLens | grep -q arm64
-          lipo -archs dist/WordLens.app/Contents/MacOS/WordLens | grep -q x86_64
+          lipo -archs dist/PauseLens.app/Contents/MacOS/PauseLens | grep -q arm64
+          lipo -archs dist/PauseLens.app/Contents/MacOS/PauseLens | grep -q x86_64
       - name: Verify bundle
         run: |
-          codesign --verify --deep --strict dist/WordLens.app
-          plutil -lint dist/WordLens.app/Contents/Info.plist
+          codesign --verify --deep --strict dist/PauseLens.app
+          plutil -lint dist/PauseLens.app/Contents/Info.plist

@@ -24,10 +24,10 @@
 
 4. 驗證：
    ```bash
-   codesign -dv --verbose=4 dist/WordLens.app   # flags=0x10000(runtime)
-   xcrun stapler validate dist/WordLens.app
-   spctl -a -vvv -t exec dist/WordLens.app      # accepted, Notarized Developer ID
-   spctl -a -vvv -t install dist/WordLens.app
+   codesign -dv --verbose=4 dist/PauseLens.app   # flags=0x10000(runtime)
+   xcrun stapler validate dist/PauseLens.app
+   spctl -a -vvv -t exec dist/PauseLens.app      # accepted, Notarized Developer ID
+   spctl -a -vvv -t install dist/PauseLens.app
    ```
    應顯示 `accepted`、`source=Notarized Developer ID`。
 

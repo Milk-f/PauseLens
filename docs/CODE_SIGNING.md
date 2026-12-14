@@ -35,7 +35,7 @@ security find-certificate -c "WordLens Local Signing" 2>&1 | head -3
 
 ```bash
 ./build.sh
-codesign -dv --verbose=2 dist/WordLens.app 2>&1 | grep -E 'Authority|Identifier'
+codesign -dv --verbose=2 dist/PauseLens.app 2>&1 | grep -E 'Authority|Identifier'
 ```
 
 預期看到：
@@ -50,8 +50,8 @@ Identifier=com.local.wordlens
 ## 安裝到 /Applications
 
 ```bash
-ditto dist/WordLens.app /Applications/WordLens.app
-open /Applications/WordLens.app
+ditto dist/PauseLens.app /Applications/PauseLens.app
+open /Applications/PauseLens.app
 ```
 
 發佈流程與公證步驟見 [RELEASING.md](RELEASING.md) 與 [NOTARIZATION.md](NOTARIZATION.md)。
@@ -60,16 +60,16 @@ open /Applications/WordLens.app
 
 macOS 26/27 不再彈出舊式「Open System Settings」對話框，流程是：
 
-1. 啟動 WordLens，主視窗按「**需要輔助使用權限 ›**」。
+1. 啟動 PauseLens，主視窗按「**需要輔助使用權限 ›**」。
 2. 在「設定 › 權限與進階」按「**要求權限**」。
 3. 按「**開啟系統設定**」。
-4. 到「系統設定 › 私隱與保安 › 輔助使用」，勾選「**單詞鏡**」。
+4. 到「系統設定 › 私隱與保安 › 輔助使用」，勾選「**PauseLens**」。
 5. 回到任何 App 選字。
 
 如果清單空白：
 
 - 關閉 System Settings 再開。
-- 重新啟動 WordLens，再到「設定 › 權限與進階」按一次「要求權限」。
+- 重新啟動 PauseLens，再到「設定 › 權限與進階」按一次「要求權限」。
 - 確認 App 在 `/Applications`，且 `codesign -dv` 顯示 `Authority=WordLens Local Signing`（不是 `adhoc`）。
 - 檢查是否有 Bartender 等選單列管理器把圖標隱藏（不影響權限，只影響選單列圖示）。
 
@@ -89,7 +89,7 @@ tccutil reset Accessibility com.local.wordlens
 
 | 症狀 | 處理 |
 |---|---|
-| 清單沒有「單詞鏡」 | 確認不是 ad-hoc、在 `/Applications`、且已在「設定 › 權限與進階」按「要求權限」 |
+| 清單沒有「PauseLens」 | 確認不是 ad-hoc、在 `/Applications`、且已在「設定 › 權限與進階」按「要求權限」 |
 | 勾選後仍無效 | 結束 App 再開；必要時 `tccutil reset` 後重試 |
 | 重建後失效 | 確認新 build 的 `Authority` 與之前相同 |
 | 選單列沒有「譯」 | 由 Bartender／控制中心管理，見 README 疑難排解 |

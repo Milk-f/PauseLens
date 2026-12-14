@@ -1,39 +1,87 @@
-# 單詞鏡 WordLens
+# PauseLens（單詞鏡）
 
-[English](README.en.md) · [安全政策](SECURITY.md) · [簽名與權限](docs/CODE_SIGNING.md)
+[English](README.en.md) · [下載最新版](https://github.com/Milk-f/PauseLens/releases/latest) · [安全政策](SECURITY.md) · [簽名與權限](docs/CODE_SIGNING.md) · [llms.txt](llms.txt)
 
-在 macOS **任何 App、任何視窗**選取文字，停手 **2 秒**，螢幕左上角立即顯示 AI 翻譯。
+> **macOS 選字翻譯工具**：在 macOS 任何 App 選取文字，停手 **3 秒（可調 2 秒）**，螢幕左上角自動顯示 AI 翻譯。**不搶焦點／不切窗**，也不必另外按翻譯快捷鍵。
 
-- **單詞**：`格式` → `格式` / `layout: 佈局`（詞典格式）
-- **句子／段落**：`It was thoughtful of you...` → `你先哄他們入睡，真是細心。`
-- **多語言**：`ありがとう` → `謝謝`、`감사합니다` → `謝謝`、`спасибо` → `謝謝`、`สวัสดี` → `你好`、`Дякую` → `謝謝`
-- **正確性**：繁體轉換只在模型真的輸出簡體時觸發，`干擾` 不再被改成 `乾擾`
-- **結果不丟**：失去選取只收起浮層，已完成的譯文仍保存，選單「顯示上次結果」可叫回
-- **長文完整**：1000 字長文依長度給 token 預算；`finish_reason=length` 會自動加倍重試，仍截斷才提示且不寫快取
-- **拿得走**：點卡片底部開完整譯文視窗（可選取／滾動／複製）；⌃⌥C 複製、⌃⌥P 釘住、Esc 關閉；卡片底部顯示字元數
-- 不需要選擇「哪個 App」；也不用每句按快捷鍵
+![選取英文句子後，左上角自動顯示繁體中文譯文](docs/demo.gif)
 
-![主視窗](docs/control-window.png)
+*10 秒示範（GIF）：選取文字後停手 3 秒，左上角自動出現譯文。*
 
-![設定](docs/settings-window.png)
+PauseLens 是一個 macOS 選字／劃詞翻譯工具，支援 DeepSeek、OpenAI、GLM 與自訂 OpenAI 相容端點。在 Safari 讀英文文章、用 Preview 看 PDF，或在備忘錄、郵件裡查單字時，選取文字後停手 3 秒（可調 2 秒），左上角就會自動顯示譯文；不需要切換視窗。
 
-![完整譯文視窗](docs/result-window.png)
+> **軟體免費、MIT 開源。** 需要自備 API Key；API 用量費用由服務商收取，不是所有使用成本都免費。
 
-![單詞浮層](docs/overlay-live.png)
+[立即下載](https://github.com/Milk-f/PauseLens/releases/latest) · [三步開始](#三步開始) · [與 Bob／Easydict 比較](#pauselens-vs-bob-vs-easydict) · [常見問題](#常見問題)
 
-![句子浮層](docs/overlay-text.png)
+如果這個工具幫你少切換幾次視窗，一個 Star 可以讓更多人找到它。
 
-![日文浮層](docs/overlay-ja.png)
+## 三步開始
 
-> macOS 沒有跨 App 的選字插件 API，所以 WordLens 是一個獨立的 macOS 小工具：用系統的「輔助使用」權限讀取目前 App 的選取文字，再顯示系統級浮層。
+1. 下載 `.dmg`，把 **PauseLens** 拖進 `Applications`；第一次請在 Finder 右鍵 → 打開（本版本未經 Apple 公證）。
+2. 到「系統設定 › 私隱與保安 › 輔助使用」勾選「**PauseLens**」。
+3. 打開「設定 › AI 模型」，選供應商、貼上 API Key，按「儲存」再按「測試連線」。
+
+> 需要 macOS 14 或以上、網路連線與輔助使用權限。API Key 向你的 API 供應商申請，費用由該供應商計收。完整安裝與設定見下方。
+
+## PauseLens vs Bob vs Easydict
+
+Bob 與 Easydict 都是成熟、功能更廣的 macOS 工具；PauseLens 專注在「選取文字後停手自動顯示、不搶焦點／不切窗」。以下是公開可查的差異，最後查證日期：**2026-12-14**；價格與功能會變動，請以各官方頁面為準。
+
+| 項目 | PauseLens | Bob | Easydict |
+| --- | --- | --- | --- |
+| 價格 | 軟體免費（MIT 開源）；需自備 API Key，API 費用另計 | App Store 免費下載；Bob Pro 為一次性內購（官方 FAQ 稱終身買斷；2026-12-14 查得 CN¥58／US$8.99／HK$68）；第三方服務費用另計 | 軟體免費（GPL-3.0 開源）；第三方服務費用另計 |
+| 觸發方式 | 選取文字後停手 3 秒（可調 2 秒），左上角自動顯示；不搶焦點／不切窗 | 選取後按快捷鍵（預設 ⌥D）；另有靜默劃詞替換、截圖翻譯、輸入翻譯 | 滑鼠選字後出現查詢圖示，或按快捷鍵（預設 ⌥D）；也有截圖翻譯、輸入翻譯 |
+| 翻譯服務 | DeepSeek、OpenAI、GLM、自訂 OpenAI 相容端點；API Key 存 Keychain | 30+ 翻譯服務、插件系統；官方 FAQ 指出部分服務需自備金鑰 | 20+ 服務（含 OpenAI、Gemini、Claude、DeepSeek、Ollama 與本機 CLI）；部分需金鑰或登入 |
+| 隱私（依官方資料） | 無帳號、無伺服器、無遙測；只將選取文字（單詞模式含所在句子）送到你設定的 API | 官方政策：不收集翻譯文字與辨識圖片；權限取得資料不保存、不分享；可能收集去識別化使用數據與崩潰資料；金鑰只存本機；使用網路服務時，文字／圖片直接送到第三方 | App 內隱私聲明：使用 Sentry／Firebase 收集崩潰記錄與匿名分析資料，不與身分關聯、不分享；可在設定關閉（查核時預設開啟）；本機自動儲存預設關閉 |
+
+**查證來源（2026-12-14）**：Bob 的 [官方網站](https://bobtranslate.com/)、[App Store 頁面](https://apps.apple.com/cn/app/id1630034110?mt=12)、[官方 FAQ](https://bobtranslate.com/faq/translate-fail.html)、[使用指南](https://bobtranslate.com/guide/quickstart/translate.html)、[隱私政策](https://bobtranslate.com/general/privacy.html)；Easydict 的 [README_ZH](https://github.com/tisfeng/Easydict/blob/2.28.1/README_ZH.md)、[2.28.1 Release](https://github.com/tisfeng/Easydict/releases/tag/2.28.1)、[隱私設定介面](https://github.com/tisfeng/Easydict/blob/2.28.1/Easydict/Swift/View/SettingView/Tabs/TabView/PrivacyTab.swift)、[隱私相關預設值](https://github.com/tisfeng/Easydict/blob/2.28.1/Easydict/Swift/Feature/Configuration/Defaults.Keys+Extension.swift)。App Store 價格依地區與時間而異。
+
+## 常見問題
+
+### PauseLens 的軟體是免費的嗎？
+
+**軟體免費（MIT 開源）**。PauseLens 需要自備 API Key，API 用量費用由 DeepSeek／OpenAI／GLM 等服務商收取，因此不是所有使用成本都免費。
+
+### 需要自己申請 API Key 嗎？
+
+需要。可在「設定 › AI 模型」選擇供應商並填入 API Key；金鑰存於 macOS Keychain，也支援自訂 OpenAI 相容端點。
+
+### 要按翻譯快捷鍵嗎？
+
+不用另外按翻譯快捷鍵。選取文字後停手 **3 秒（可調 2 秒）**，左上角會自動顯示譯文。
+
+### 支援哪些 App？
+
+只要該 App 透過 macOS 提供可讀取的選取文字即可；TextEdit、Safari、Chrome、Preview、備忘錄、Office 等可用。少數 Electron／遠端桌面 App 不提供選取文字，詳見下方疑難排解。
+
+### 翻譯結果會顯示在哪裡？
+
+螢幕左上角的浮層卡片；不搶焦點／不切窗。卡片可釘住，選單也能叫回上次結果。
+
+### 會把文字傳到哪裡？
+
+只將你選取的文字（單詞模式另含所在句子作語境）送到你在設定選用的 API；語言偵測在 Mac 本機完成。沒有帳號、沒有伺服器、沒有遙測；API Key 存 Keychain；密碼欄位會自動忽略，不記錄鍵盤、不截圖。
+
+### 需要哪些系統權限？
+
+只需要「輔助使用」權限（讀取選取文字）與網路連線；不需要螢幕錄製權限。
+
+### 可以翻譯圖片或截圖中的文字嗎？
+
+不行。PauseLens 只處理你選取的文字，不提供圖片或截圖文字辨識。
+
+> 其他問題與排除步驟見下方「疑難排解」。
 
 ## 功能
+
+> 效果示例：單詞 `layout` → `版面配置；佈局`；句子 `It was thoughtful of you to put them to sleep first.` → `你先哄他們入睡，真是細心。`；多語言 `ありがとう` → `謝謝`、`감사합니다` → `謝謝`、`спасибо` → `謝謝`。
 
 - **任何 App**：TextEdit、Safari、Chrome、Preview、備忘錄、Office⋯⋯只要有選取文字就翻譯
 - **任何選取**：單詞、片語、句子、段落（上限 1000 字）
 - **任何語言**：自動偵測日文、韓文、俄文、泰文、法文、德文、西班牙文等
 - 自動判斷：中英單詞用詞典格式；句子／段落／其他語言用整段翻譯 prompt
-- 浮層固定螢幕左上角、不搶焦點、可自動隱藏；釘住後不消失
+- 浮層固定螢幕左上角、不搶焦點／不切窗、可自動隱藏；釘住後不消失
 - 點卡片底部開完整譯文視窗；可選取、滾動、複製全文
 - `⌃⌥C` 複製純譯文（不含「已截斷」提示）、`⌃⌥P` 釘住／取消、`Esc` 關閉（僅結果視窗有焦點時）
 - 只有 footer 會接收滑鼠，卡片其他區域點擊穿透
@@ -44,6 +92,14 @@
 - 密碼欄位自動忽略；不記錄鍵盤、不截圖
 - 141 項純函式 self-test；無第三方依賴、無遙測
 
+## 可靠性
+
+- **繁體轉換只在需要時發生**：只有模型真的輸出簡體時才觸發，`干擾` 不再被改成 `乾擾`。
+- **結果不丟**：失去選取只收起浮層，已完成的譯文仍保存；選單「顯示上次結果」可叫回。
+- **長文完整**：1000 字長文依長度給 token 預算；`finish_reason=length` 會自動加倍重試，仍截斷才提示且不寫快取。
+
+> macOS 沒有跨 App 的選字插件 API，所以 PauseLens 是一個獨立的 macOS 小工具：用系統的「輔助使用」權限讀取目前 App 的選取文字，再顯示系統級浮層。
+
 ## 系統需求
 
 - macOS 14 或以上（主要在 macOS 27.3 測試）
@@ -53,11 +109,11 @@
 
 ## 安裝（一般使用者）
 
-1. 到 [Releases](https://github.com/Milk-f/WordLens/releases/latest) 下載 `WordLens-1.2.4.dmg`（推薦）或 `WordLens-1.2.4-universal.zip`。
-2. 打開 DMG，把 **WordLens** 拖進 `Applications`。
-   - 用 zip 的話：解壓後把 `WordLens.app` 拖進 `Applications`。
-3. 到 `Applications`，**右鍵 WordLens → 打開**（第一次 Gatekeeper 會攔，按「打開」）。
-4. 在「系統設定 › 私隱與保安 › 輔助使用」勾選「**單詞鏡**」。
+1. 到 [Releases](https://github.com/Milk-f/PauseLens/releases/latest) 下載 `PauseLens-1.2.5.dmg`（推薦）或 `PauseLens-1.2.5-universal.zip`。
+2. 打開 DMG，把 **PauseLens** 拖進 `Applications`。若你裝過舊版 `WordLens.app`，請先結束並移除舊版，再安裝新版。
+   - 用 zip 的話：解壓後把 `PauseLens.app` 拖進 `Applications`。
+3. 到 `Applications`，**右鍵 PauseLens → 打開**（第一次 Gatekeeper 會攔，按「打開」）。
+4. 在「系統設定 › 私隱與保安 › 輔助使用」勾選「**PauseLens**」。
 5. 到「設定 › AI 模型」填 API Key。
 
 **不需要執行任何安裝腳本、不需要輸入管理員密碼**（Finder 通常不會問；非 admin 帳號除外），也不需要 `git clone`、`build.sh` 或自建憑證。
@@ -67,11 +123,11 @@
 ## 從原始碼建置（開發者）
 
 ```bash
-git clone https://github.com/Milk-f/WordLens.git
-cd WordLens
+git clone https://github.com/Milk-f/PauseLens.git
+cd PauseLens
 ./build.sh          # universal binary，需 Command Line Tools
-ditto dist/WordLens.app /Applications/WordLens.app
-open /Applications/WordLens.app
+ditto dist/PauseLens.app /Applications/PauseLens.app
+open /Applications/PauseLens.app
 ```
 
 - 自建 ad-hoc 簽名的 App 在 macOS 26/27 可能無法取得穩定的輔助使用授權；請先看 [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md) 使用本機自簽憑證。
@@ -81,9 +137,9 @@ open /Applications/WordLens.app
 
 ### 1. 輔助使用權限
 
-1. 啟動 WordLens，主視窗按「**需要輔助使用權限 ›**」。
+1. 啟動 PauseLens，主視窗按「**需要輔助使用權限 ›**」。
 2. 在「設定 › 權限與進階」按「**要求權限**」，再按「**開啟系統設定**」。
-3. 到「系統設定 › 私隱與保安 › 輔助使用」，勾選「**單詞鏡**」。
+3. 到「系統設定 › 私隱與保安 › 輔助使用」，勾選「**PauseLens**」。
 4. 回到任何 App 選字即可。
 
 macOS 26/27 的清單**沒有「+」按鈕**，也不會再顯示舊式對話框；必須先由 App 請求，系統才會登記。詳見 [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md)。
@@ -97,7 +153,7 @@ macOS 26/27 的清單**沒有「+」按鈕**，也不會再顯示舊式對話框
 3. 在 API Key 欄輸入金鑰，按「**儲存**」存進 macOS Keychain；按「**清除**」移除。
 4. 可按「**測試連線**」確認金鑰與模型可用。
 
-WordLens 不會把金鑰寫入設定檔或日誌。解析順序：
+PauseLens 不會把金鑰寫入設定檔或日誌。解析順序：
 
 1. **Keychain（設定內儲存）**
 2. 環境變數 `WORDLENS_API_KEY`
@@ -108,7 +164,7 @@ GUI App 不會繼承 Terminal 的 `export`；不用 Keychain 時可以：
 
 ```bash
 launchctl setenv WORDLENS_API_KEY "sk-..."
-open /Applications/WordLens.app
+open /Applications/PauseLens.app
 ```
 
 或使用 DSH 憑證：
@@ -122,7 +178,7 @@ open /Applications/WordLens.app
 ## 使用
 
 1. 在**任何 App** 選取文字（單詞、句子、段落都可以）。
-2. 停手 2 秒（可在設定調 2／3／5 秒）。
+2. 停手 3 秒（預設；可在設定調 2／3／5 秒）。
 3. 左上角出現翻譯卡；最多顯示 10 秒（可調）。
 
 主視窗：
@@ -145,7 +201,7 @@ open /Applications/WordLens.app
 
 ## 設定
 
-`~/Library/Application Support/WordLens/config.json`（首次啟動自動建立；設定視窗的 AI 設定也會寫回這裡）
+`~/Library/Application Support/WordLens/config.json`（沿用舊版資料夾以保留設定；首次啟動自動建立；設定視窗的 AI 設定也會寫回這裡）
 
 | 欄位 | 預設 | 說明 |
 |---|---|---|
@@ -172,41 +228,41 @@ open /Applications/WordLens.app
 
 ```bash
 # 純函式測試（141 項）
-dist/WordLens.app/Contents/MacOS/WordLens --selftest
+dist/PauseLens.app/Contents/MacOS/PauseLens --selftest
 
 # 直接翻譯（會呼叫 API）
-dist/WordLens.app/Contents/MacOS/WordLens --translate "格式"
-dist/WordLens.app/Contents/MacOS/WordLens --translate "This is a sentence."
-dist/WordLens.app/Contents/MacOS/WordLens --translate "ありがとう"
-dist/WordLens.app/Contents/MacOS/WordLens --translate "감사합니다"
-dist/WordLens.app/Contents/MacOS/WordLens --translate "спасибо"
-dist/WordLens.app/Contents/MacOS/WordLens --translate "สวัสดี"
-dist/WordLens.app/Contents/MacOS/WordLens --translate "Дякую"
-dist/WordLens.app/Contents/MacOS/WordLens --translate "layout" \
+dist/PauseLens.app/Contents/MacOS/PauseLens --translate "格式"
+dist/PauseLens.app/Contents/MacOS/PauseLens --translate "This is a sentence."
+dist/PauseLens.app/Contents/MacOS/PauseLens --translate "ありがとう"
+dist/PauseLens.app/Contents/MacOS/PauseLens --translate "감사합니다"
+dist/PauseLens.app/Contents/MacOS/PauseLens --translate "спасибо"
+dist/PauseLens.app/Contents/MacOS/PauseLens --translate "สวัสดี"
+dist/PauseLens.app/Contents/MacOS/PauseLens --translate "Дякую"
+dist/PauseLens.app/Contents/MacOS/PauseLens --translate "layout" \
   --context "The page layout is clean."
 
 # 輸出浮層預覽 PNG（zh／en／text）
-dist/WordLens.app/Contents/MacOS/WordLens --preview text --out dist/preview-text.png
+dist/PauseLens.app/Contents/MacOS/PauseLens --preview text --out dist/preview-text.png
 
 # 診斷（印出 AX／設定／日誌）
-dist/WordLens.app/Contents/MacOS/WordLens --diagnose
+dist/PauseLens.app/Contents/MacOS/PauseLens --diagnose
 ```
 
 ## 隱私與安全
 
-- WordLens 需要「輔助使用」權限：讀取目前 App 的選取文字；單詞模式另讀取所在句子作語境。**只有選中的文字（及單詞模式的句子）**會送到你設定的 API。
+- PauseLens 需要「輔助使用」權限：讀取目前 App 的選取文字；單詞模式另讀取所在句子作語境。**只有選中的文字（及單詞模式的句子）**會送到你設定的 API。
 - 語言偵測使用 macOS 內建的 NaturalLanguage，在**本機**完成，不會把文字送去偵測服務。
 - 密碼欄位（`AXSecureTextField`）會自動忽略；不記錄鍵盤、不截圖、不控制其他 App。
 - 長文字只記長度，不把全文寫入日誌。
 - 選取上限 1000 字。
 - 金鑰可存 macOS Keychain，不寫入設定檔或日誌。
 - 沒有伺服器、沒有帳號、沒有遙測、沒有自動更新。
-- 日誌在 `~/Library/Logs/WordLens/`；完整說明與漏洞回報：[SECURITY.md](SECURITY.md)。
+- 日誌在 `~/Library/Logs/WordLens/`（沿用舊版路徑）；完整說明與漏洞回報：[SECURITY.md](SECURITY.md)。
 
 ## 開發
 
 ```
-WordLens/
+PauseLens/
   Sources/
     main.swift             參數與程式入口
     AppDelegate.swift      選單列、流程組裝
@@ -243,18 +299,18 @@ WordLens/
 
 | 症狀 | 處理 |
 |---|---|
-| 安裝後第一次打不開 | 到 `Applications` 右鍵 WordLens → 打開（Gatekeeper）；只需一次 |
+| 安裝後第一次打不開 | 到 `Applications` 右鍵 PauseLens → 打開（Gatekeeper）；只需一次 |
 | 選字後完全沒反應 | 主視窗看權限是否已授權；看 `~/Library/Logs/WordLens/wordlens.log` |
 | 日文／韓文／俄文／泰文 | 1.2.4 起會自動偵測並翻成繁中；若仍無反應，回報 App 名稱與選取文字 |
 | 某個 App 選字沒反應 | 該 App 可能不提供 AX 選取文字（部分 Electron／遠端桌面）；不會用 Cmd+C 模擬，避免碰到密碼 |
 | 密碼欄位 | 已自動忽略；不會翻譯 |
 | 選取超過 1000 字 | 不會送出；請縮短選取 |
-| 系統設定清單沒有「單詞鏡」 | 見 [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md)；macOS 26/27 沒有「+」可按 |
+| 系統設定清單沒有「PauseLens」 | 見 [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md)；macOS 26/27 沒有「+」可按 |
 | 選單列沒有「譯」 | 控制中心／Bartender 可能隱藏；用 Dock 圖示或主視窗 |
 | 顯示「API 金鑰無效」 | 設定 › AI 模型看「金鑰來源」；更新 Keychain 金鑰／`WORDLENS_API_KEY`／DSH 憑證 |
 | 顯示「API 餘額不足」 | 檢查 API 帳戶餘額 |
-| 換位置／重建後失效 | 確認簽名憑證與 `/Applications` 路徑相同；必要時 `tccutil reset Accessibility com.local.wordlens` 後重新授權 |
-| 想完全移除 | 結束 App，刪 `/Applications/WordLens.app`、`~/Library/Application Support/WordLens`、`~/Library/Logs/WordLens`，並在輔助使用清單移除 |
+| 換位置／重建後失效 | 確認簽名憑證與 `/Applications` 路徑相同；必要時 `tccutil reset Accessibility com.local.wordlens`（沿用舊版 bundle ID）後重新授權 |
+| 想完全移除 | 結束 App，刪 `/Applications/PauseLens.app`、`~/Library/Application Support/WordLens`、`~/Library/Logs/WordLens`，並在輔助使用清單移除 |
 
 ## 授權
 
@@ -262,6 +318,6 @@ WordLens/
 
 ## English
 
-WordLens shows an AI translation card in the top-left corner after you select **any text in any macOS app** and pause for 2 seconds. It auto-detects Japanese, Korean, Russian, Thai, French, German, Spanish and more. Single Chinese/English words use a dictionary-style result; sentences, paragraphs and other languages are translated as a whole. Prebuilt universal zip/dmg are available on the Releases page; drag the app to Applications and right-click Open once.
+PauseLens shows an AI translation card in the top-left corner after you select **any text in any macOS app** and pause for 3 seconds (configurable to 2 seconds). It auto-detects Japanese, Korean, Russian, Thai, French, German, Spanish and more. Single Chinese/English words use a dictionary-style result; sentences, paragraphs and other languages are translated as a whole. Prebuilt universal zip/dmg are available on the Releases page; drag the app to Applications and right-click Open once.
 
 See [README.en.md](README.en.md) for the English quick start.

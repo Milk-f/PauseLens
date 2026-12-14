@@ -20,7 +20,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             backing: .buffered,
             defer: false
         )
-        window.title = "單詞鏡 WordLens"
+        window.title = "PauseLens（單詞鏡）"
         window.isReleasedWhenClosed = false
         window.center()
         super.init(window: window)
@@ -101,7 +101,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             iconLabel.centerYAnchor.constraint(equalTo: icon.centerYAnchor)
         ])
 
-        let title = NSTextField(labelWithString: "單詞鏡")
+        let title = NSTextField(labelWithString: "PauseLens")
         title.font = .systemFont(ofSize: 21, weight: .bold)
         let subtitle = NSTextField(labelWithString: "選字翻譯 · 任何 App")
         subtitle.font = .systemFont(ofSize: 11)
@@ -119,7 +119,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         header.widthAnchor.constraint(equalToConstant: 412).isActive = true
 
         let hero = UIComponents.wrappingLabel(
-            "選取任何 App、任何視窗的文字，停手 2 秒，左上角立即顯示翻譯。",
+            "選取任何 App、任何視窗的文字，停手 3 秒（可調 2 秒），左上角立即顯示翻譯。",
             size: 13,
             color: .secondaryLabelColor,
             width: 412

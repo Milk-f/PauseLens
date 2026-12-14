@@ -1,0 +1,55 @@
+# PauseLens（單詞鏡）
+
+> macOS 選字翻譯工具：在 macOS 任何可選取文字的 App 選取文字，停手 3 秒（可調 2 秒），螢幕左上角自動顯示 AI 翻譯。不搶焦點／不切窗，不必另外按翻譯快捷鍵。軟體免費、MIT 開源；需要自備 API Key，API 用量費用另計。
+
+## 基本資料
+
+- GitHub：https://github.com/Milk-f/PauseLens
+- 下載：https://github.com/Milk-f/PauseLens/releases/latest
+- 平台：macOS 14 或以上
+- 授權：MIT
+- 介面：繁體中文
+- 觸發：選取文字後停手 3 秒；可在設定改為 2 秒或 5 秒
+- 翻譯供應商：DeepSeek、OpenAI、GLM、自訂 OpenAI 相容端點
+- API Key：需要；可存於 macOS Keychain
+- 顯示：螢幕左上角浮層；不搶焦點／不切窗
+- 選取上限：1000 字
+
+## 核心功能
+
+- 在 Safari、Preview、備忘錄、郵件、Office 等 App 選取單詞、片語、句子或段落後自動翻譯。
+- 中英單詞採詞典格式；句子、段落與其他語言採整段翻譯。
+- 自動偵測日文、韓文、俄文、泰文、法文、德文、西班牙文等語言。
+- 可釘住結果、開完整譯文視窗、複製全文，並從選單叫回上次結果。
+- 無第三方依賴、無遙測、無帳號、無伺服器。
+- 密碼欄位會自動忽略；不記錄鍵盤、不截圖。
+
+## 限制
+
+- 需要 API Key；API 費用由服務商收取。
+- 只處理選取的文字，不提供截圖或圖片文字辨識。
+- 需要網路連線與 macOS「輔助使用」權限。
+- 少數 Electron／遠端桌面 App 可能不提供選取文字。
+- 首次開啟未經 Apple 公證的版本，需要在 Finder 右鍵 → 打開。
+- 目前僅提供繁體中文介面。
+
+## 與 Bob、Easydict 的差異
+
+查證日期：2026-12-14。以下為公開可查資料，價格與功能可能變動。
+
+- **觸發方式**：PauseLens 在選取後停手 3 秒自動顯示；Bob 主要透過快捷鍵（預設 ⌥D）並提供靜默劃詞替換；Easydict 主要透過滑鼠選字圖示或快捷鍵（預設 ⌥D）。
+- **價格**：PauseLens 軟體免費（MIT 開源），API 費用另計；Bob 可免費下載，Bob Pro 為一次性內購（2026-12-14 查得 CN¥58／US$8.99／HK$68；官方 FAQ 稱終身買斷），第三方服務費用另計；Easydict 軟體免費（GPL-3.0 開源），第三方服務費用另計。
+- **服務範圍**：PauseLens 支援 DeepSeek、OpenAI、GLM 與自訂 OpenAI 相容端點；Bob 支援 30+ 翻譯服務與插件系統；Easydict 支援 20+ 服務，包含 OpenAI、Gemini、Claude、DeepSeek、Ollama 與本機 CLI。
+- **功能取捨**：Bob 與 Easydict 功能更廣，提供截圖翻譯／文字辨識、TTS 或更多服務；PauseLens 專注在「停手自動顯示、不搶焦點／不切窗」的選字翻譯流程。
+- **隱私**：PauseLens 無帳號、無伺服器、無遙測，只將選取文字（單詞模式含所在句子）送到使用者設定的 API，API Key 存 Keychain。Bob 官方政策稱不收集翻譯文字與辨識圖片、權限取得資料不保存不分享，但可能收集去識別化使用數據與崩潰資料，金鑰存本機。Easydict 的 App 內隱私聲明稱使用 Sentry／Firebase 收集崩潰記錄與匿名分析資料，不與身分關聯也不分享，可在設定關閉（查核時預設開啟）；本機自動儲存預設關閉。
+
+### 來源
+
+- Bob：[官方網站](https://bobtranslate.com/)、[App Store](https://apps.apple.com/cn/app/id1630034110?mt=12)、[官方 FAQ（Bob Pro 一次性買斷）](https://bobtranslate.com/faq/translate-fail.html)、[使用指南](https://bobtranslate.com/guide/quickstart/translate.html)、[隱私政策](https://bobtranslate.com/general/privacy.html)
+- Easydict：[README_ZH](https://github.com/tisfeng/Easydict/blob/2.28.1/README_ZH.md)、[2.28.1 Release](https://github.com/tisfeng/Easydict/releases/tag/2.28.1)、[隱私設定介面](https://github.com/tisfeng/Easydict/blob/2.28.1/Easydict/Swift/View/SettingView/Tabs/TabView/PrivacyTab.swift)、[隱私相關預設值](https://github.com/tisfeng/Easydict/blob/2.28.1/Easydict/Swift/Feature/Configuration/Defaults.Keys+Extension.swift)
+
+## 文件
+
+- [README](README.md)
+- [安全政策](SECURITY.md)
+- [簽名與權限](docs/CODE_SIGNING.md)
