@@ -28,6 +28,8 @@ cd PauseLens
 ./package.sh
 ```
 
+CI 會執行 `scripts/verify-install-flow.sh`：若重新加入安裝腳本、管理員密碼提示、quarantine xattr，或 DMG 缺少 `Applications` 捷徑，建置會失敗。
+
 `package.sh` 會：
 
 1. `./build.sh` 編譯 universal binary 並簽名。

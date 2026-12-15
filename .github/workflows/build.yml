@@ -12,6 +12,8 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Verify installer is absent (N01)
+        run: ./scripts/verify-install-flow.sh
       - name: Build
         run: ./build.sh
       - name: Self-test
