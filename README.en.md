@@ -37,7 +37,7 @@ A small macOS helper that translates **any text selected in any app**. Select te
 
 ## Install (end users)
 
-1. Download `PauseLens-1.2.6.dmg` (recommended) or `PauseLens-1.2.6-universal.zip` from [Releases](https://github.com/Milk-f/PauseLens/releases/latest).
+1. Download `PauseLens-1.3.0.dmg` (recommended) or `PauseLens-1.3.0-universal.zip` from [Releases](https://github.com/Milk-f/PauseLens/releases/latest).
 2. Open the DMG and drag **PauseLens** into `Applications`.
    - For the zip: unzip and drag `PauseLens.app` into `Applications`.
    - If you previously installed `WordLens.app`, quit and remove it before installing the new app.

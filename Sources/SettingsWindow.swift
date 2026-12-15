@@ -372,7 +372,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         let openSettings = UIComponents.button("開啟系統設定", target: self, action: #selector(openAccessibilitySettings))
         let logs = UIComponents.link("開啟日誌", target: self, action: #selector(openLogs))
         let diagnostics = UIComponents.link("執行診斷", target: self, action: #selector(runDiagnostics))
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.2.6"
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.3.0"
         versionLabel.stringValue = "PauseLens \(version) · MIT License"
         versionLabel.font = .systemFont(ofSize: 11)
         versionLabel.textColor = .secondaryLabelColor

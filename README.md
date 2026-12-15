@@ -110,7 +110,7 @@ Bob 與 Easydict 都是成熟、功能更廣的 macOS 工具；PauseLens 專注�
 
 ## 安裝（一般使用者）
 
-1. 到 [Releases](https://github.com/Milk-f/PauseLens/releases/latest) 下載 `PauseLens-1.2.6.dmg`（推薦）或 `PauseLens-1.2.6-universal.zip`。
+1. 到 [Releases](https://github.com/Milk-f/PauseLens/releases/latest) 下載 `PauseLens-1.3.0.dmg`（推薦）或 `PauseLens-1.3.0-universal.zip`。
 2. 打開 DMG，把 **PauseLens** 拖進 `Applications`。若你裝過舊版 `WordLens.app`，請先結束並移除舊版，再安裝新版。
    - 用 zip 的話：解壓後把 `PauseLens.app` 拖進 `Applications`。
 3. 到 `Applications`，**右鍵 PauseLens → 打開**（第一次 Gatekeeper 會攔，按「打開」）。
@@ -325,7 +325,7 @@ PauseLens/
 |---|---|
 | 安裝後第一次打不開 | 到 `Applications` 右鍵 PauseLens → 打開（Gatekeeper）；只需一次 |
 | 選字後完全沒反應 | 主視窗看權限是否已授權；看 `~/Library/Logs/WordLens/wordlens.log` |
-| 日文／韓文／俄文／泰文 | 1.2.6 起會自動偵測並翻成繁中；若仍無反應，回報 App 名稱與選取文字 |
+| 日文／韓文／俄文／泰文 | 已會自動偵測並翻成繁中；若仍無反應，回報 App 名稱與選取文字 |
 | 某個 App 選字沒反應 | 該 App 可能不提供 AX 選取文字（部分 Electron／遠端桌面）；不會用 Cmd+C 模擬，避免碰到密碼 |
 | 密碼欄位 | 已自動忽略；不會翻譯 |
 | 選取超過 1000 字 | 不會送出；請縮短選取 |
