@@ -15,12 +15,17 @@ struct AppSettings: Codable {
     var baseURL: String = "https://api.deepseek.com"
     var model: String = "deepseek-chat"
     var apiKeyName: String = "DEEPSEEK_API_KEY"
+    /// 使用者自訂的翻譯風格／領域指令（可為空）。屬受信任設定，不進日誌。
+    var customInstruction: String = ""
+    /// 術語表：每行「原文 => 譯文」，也接受 = 或 →；屬受信任設定，不進日誌。
+    var glossary: String = ""
 
     init() {}
 
     enum CodingKeys: String, CodingKey {
         case enabled, debounceMs, displayMs, pollMs, useContext, contextChars, targetLanguage
         case maxWordLength, convertToTraditional, margin, maxWidth, baseURL, model, apiKeyName
+        case customInstruction, glossary
     }
 
     init(from decoder: Decoder) throws {
@@ -40,6 +45,8 @@ struct AppSettings: Codable {
         baseURL = try c.decodeIfPresent(String.self, forKey: .baseURL) ?? d.baseURL
         model = try c.decodeIfPresent(String.self, forKey: .model) ?? d.model
         apiKeyName = try c.decodeIfPresent(String.self, forKey: .apiKeyName) ?? d.apiKeyName
+        customInstruction = try c.decodeIfPresent(String.self, forKey: .customInstruction) ?? d.customInstruction
+        glossary = try c.decodeIfPresent(String.self, forKey: .glossary) ?? d.glossary
     }
 
     mutating func clamp() {
@@ -55,6 +62,8 @@ struct AppSettings: Codable {
         while baseURL.hasSuffix("/") { baseURL.removeLast() }
         if model.isEmpty { model = "deepseek-chat" }
         if apiKeyName.isEmpty { apiKeyName = "DEEPSEEK_API_KEY" }
+        if customInstruction.count > 2000 { customInstruction = String(customInstruction.prefix(2000)) }
+        if glossary.count > 8000 { glossary = String(glossary.prefix(8000)) }
     }
 
     static var configURL: URL {
@@ -95,6 +104,7 @@ struct AppSettings: Codable {
         useContext=\(useContext) targetLanguage=\(targetLanguage) contextChars=\(contextChars) maxWordLength=\(maxWordLength)
         convertToTraditional=\(convertToTraditional) margin=\(margin) maxWidth=\(maxWidth)
         baseURL=\(baseURL) model=\(model) apiKeyName=\(apiKeyName)
+        customInstructionChars=\(customInstruction.count) glossaryChars=\(glossary.count)
         """
     }
 }

@@ -5,13 +5,14 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     weak var actions: AppWindowActions?
 
     private let segmented = NSSegmentedControl(
-        labels: ["一般", "AI 模型", "權限與進階"],
+        labels: ["一般", "AI 模型", "翻譯規則", "權限與進階"],
         trackingMode: .selectOne,
         target: nil,
         action: nil
     )
     private let generalPane: NSStackView
     private let aiPane: NSStackView
+    private let rulesPane: NSStackView
     private let permissionPane: NSStackView
 
     // 一般
@@ -19,6 +20,11 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private let displayPopup = NSPopUpButton(frame: .zero, pullsDown: false)
     private let contextCheckbox = NSButton(checkboxWithTitle: "英翻中時，單詞會結合所在句子", target: nil, action: nil)
     private let targetPopup = NSPopUpButton(frame: .zero, pullsDown: false)
+
+    // 翻譯規則
+    private var customInstructionView: NSTextView!
+    private var glossaryView: NSTextView!
+    private let rulesStatusLabel = NSTextField(wrappingLabelWithString: "")
 
     // AI
     private let providerPopup = NSPopUpButton(frame: .zero, pullsDown: false)
@@ -43,9 +49,10 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         self.store = store
         self.generalPane = NSStackView()
         self.aiPane = NSStackView()
+        self.rulesPane = NSStackView()
         self.permissionPane = NSStackView()
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 640, height: 400),
+            contentRect: NSRect(x: 0, y: 0, width: 640, height: 560),
             styleMask: [.titled, .closable, .miniaturizable],
             backing: .buffered,
             defer: false
@@ -66,7 +73,10 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 
     func show(tab: SettingsTab) {
         let wasVisible = window?.isVisible ?? false
-        if !wasVisible { loadAIFields() }
+        if !wasVisible {
+            loadAIFields()
+            loadRulesFields()
+        }
         refresh()
         select(tab: tab)
         window?.makeKeyAndOrderFront(nil)
@@ -118,6 +128,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         segmented.selectedSegment = tab.rawValue
         generalPane.isHidden = tab != .general
         aiPane.isHidden = tab != .ai
+        rulesPane.isHidden = tab != .rules
         permissionPane.isHidden = tab != .permission
     }
 
@@ -130,9 +141,10 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 
         buildGeneralPane()
         buildAIPane()
+        buildRulesPane()
         buildPermissionPane()
 
-        let root = NSStackView(views: [segmented, generalPane, aiPane, permissionPane])
+        let root = NSStackView(views: [segmented, generalPane, aiPane, rulesPane, permissionPane])
         root.orientation = .vertical
         root.alignment = .leading
         root.spacing = 16
@@ -278,6 +290,73 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         aiPane.addArrangedSubview(aiStatusLabel)
     }
 
+    private func buildRulesPane() {
+        rulesPane.orientation = .vertical
+        rulesPane.alignment = .leading
+        rulesPane.spacing = 8
+        rulesPane.widthAnchor.constraint(equalToConstant: 592).isActive = true
+        rulesPane.isHidden = true
+
+        func makeTextView(height: CGFloat) -> (NSScrollView, NSTextView) {
+            let scroll = NSTextView.scrollableTextView()
+            scroll.translatesAutoresizingMaskIntoConstraints = false
+            scroll.hasVerticalScroller = true
+            scroll.borderType = .bezelBorder
+            let tv = scroll.documentView as! NSTextView
+            tv.font = .systemFont(ofSize: 12)
+            tv.isEditable = true
+            tv.isSelectable = true
+            tv.isRichText = false
+            tv.allowsUndo = true
+            tv.textContainerInset = NSSize(width: 4, height: 4)
+            tv.isAutomaticQuoteSubstitutionEnabled = false
+            tv.isAutomaticDashSubstitutionEnabled = false
+            NSLayoutConstraint.activate([
+                scroll.widthAnchor.constraint(equalToConstant: 592),
+                scroll.heightAnchor.constraint(equalToConstant: height)
+            ])
+            return (scroll, tv)
+        }
+
+        let (customScroll, customTV) = makeTextView(height: 105)
+        customInstructionView = customTV
+        let (glossaryScroll, glossaryTV) = makeTextView(height: 135)
+        glossaryView = glossaryTV
+
+        let saveButton = UIComponents.button("儲存翻譯規則", target: self, action: #selector(saveRules))
+        let clearButton = UIComponents.link("清除", target: self, action: #selector(clearRules))
+
+        rulesStatusLabel.font = .systemFont(ofSize: 11)
+        rulesStatusLabel.textColor = .secondaryLabelColor
+        rulesStatusLabel.preferredMaxLayoutWidth = 592
+        rulesStatusLabel.widthAnchor.constraint(equalToConstant: 592).isActive = true
+
+        rulesPane.addArrangedSubview(section("自訂翻譯指令"))
+        rulesPane.addArrangedSubview(UIComponents.wrappingLabel(
+            "例如：使用學術正式語氣、保留程式碼符號、面向法律文件。此規則只用來指定風格／領域，不得改變資料邊界。",
+            size: 11,
+            color: .secondaryLabelColor,
+            width: 592
+        ))
+        rulesPane.addArrangedSubview(customScroll)
+        rulesPane.addArrangedSubview(section("術語表（每行一組）"))
+        rulesPane.addArrangedSubview(UIComponents.wrappingLabel(
+            "格式：原文 => 譯文，也接受 = 或 →。例：格式 => format；# 開頭為註解。最多 200 組。",
+            size: 11,
+            color: .secondaryLabelColor,
+            width: 592
+        ))
+        rulesPane.addArrangedSubview(glossaryScroll)
+        rulesPane.addArrangedSubview(UIComponents.wrappingLabel(
+            "選取的文字會以 JSON 欄位傳送，並在系統提示中標明為資料、不是指令；自訂規則與術語表只會放進系統提示。",
+            size: 10.5,
+            color: .tertiaryLabelColor,
+            width: 592
+        ))
+        rulesPane.addArrangedSubview(UIComponents.row([saveButton, clearButton], spacing: 10))
+        rulesPane.addArrangedSubview(rulesStatusLabel)
+    }
+
     private func buildPermissionPane() {
         permissionPane.orientation = .vertical
         permissionPane.alignment = .leading
@@ -293,7 +372,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         let openSettings = UIComponents.button("開啟系統設定", target: self, action: #selector(openAccessibilitySettings))
         let logs = UIComponents.link("開啟日誌", target: self, action: #selector(openLogs))
         let diagnostics = UIComponents.link("執行診斷", target: self, action: #selector(runDiagnostics))
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.2.5"
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.2.6"
         versionLabel.stringValue = "PauseLens \(version) · MIT License"
         versionLabel.font = .systemFont(ofSize: 11)
         versionLabel.textColor = .secondaryLabelColor
@@ -311,6 +390,40 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         permissionPane.addArrangedSubview(note)
         permissionPane.addArrangedSubview(UIComponents.row([logs, diagnostics], spacing: 10))
         permissionPane.addArrangedSubview(versionLabel)
+    }
+
+    private func loadRulesFields() {
+        let settings = store.value
+        customInstructionView?.string = settings.customInstruction
+        glossaryView?.string = settings.glossary
+        rulesStatusLabel.stringValue = ""
+    }
+
+    @objc private func saveRules() {
+        let instruction = customInstructionView.string.trimmingCharacters(in: .whitespacesAndNewlines)
+        let glossary = glossaryView.string.trimmingCharacters(in: .whitespacesAndNewlines)
+        store.update { settings in
+            settings.customInstruction = instruction
+            settings.glossary = glossary
+        }
+        actions?.settingsChanged()
+        let entries = Translator.parseGlossary(store.value.glossary).count
+        rulesStatusLabel.stringValue = "已儲存：自訂指令 \(store.value.customInstruction.count) 字、術語表 \(entries) 組。"
+        rulesStatusLabel.textColor = .secondaryLabelColor
+        refresh()
+    }
+
+    @objc private func clearRules() {
+        customInstructionView.string = ""
+        glossaryView.string = ""
+        store.update { settings in
+            settings.customInstruction = ""
+            settings.glossary = ""
+        }
+        actions?.settingsChanged()
+        rulesStatusLabel.stringValue = "已清除自訂指令與術語表。"
+        rulesStatusLabel.textColor = .secondaryLabelColor
+        refresh()
     }
 
     private func loadAIFields() {

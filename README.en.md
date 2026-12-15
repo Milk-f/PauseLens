@@ -22,10 +22,11 @@ A small macOS helper that translates **any text selected in any app**. Select te
 - Completed results are kept even if the selection disappears; reopen via **Show last result**
 - Long passages use a length-based token budget; truncated responses are retried, never cached
 - Minimal main window; advanced options live in a separate Settings window
+- **Custom translation rules & glossary** under Settings › 翻譯規則 (style/domain instruction + `source => target` entries)
 - API key stored in macOS Keychain; model / API URL configurable
 - Output language: Auto / Traditional Chinese / English
 - Secure text fields ignored; no keystroke logging, no screenshots
-- 141 pure-function self-tests; no third-party dependencies, no telemetry
+- 157 pure-function self-tests; no third-party dependencies, no telemetry
 - Universal binary (Apple Silicon + Intel); prebuilt DMG drag-to-Applications install
 
 ## Requirements
@@ -36,7 +37,7 @@ A small macOS helper that translates **any text selected in any app**. Select te
 
 ## Install (end users)
 
-1. Download `PauseLens-1.2.5.dmg` (recommended) or `PauseLens-1.2.5-universal.zip` from [Releases](https://github.com/Milk-f/PauseLens/releases/latest).
+1. Download `PauseLens-1.2.6.dmg` (recommended) or `PauseLens-1.2.6-universal.zip` from [Releases](https://github.com/Milk-f/PauseLens/releases/latest).
 2. Open the DMG and drag **PauseLens** into `Applications`.
    - For the zip: unzip and drag `PauseLens.app` into `Applications`.
    - If you previously installed `WordLens.app`, quit and remove it before installing the new app.
@@ -91,9 +92,19 @@ A Keychain key takes precedence; clear it to fall back.
 
 ## Usage
 
-Select any text in any app and pause. The main window lets you enable/disable, see the AI model/key source, translate the current selection immediately, and open Settings. Settings has three tabs: **一般** (delay, display time, output language, context), **AI 模型** (provider/model/URL/key), **權限與進階** (Accessibility, logs, diagnostics).
+Select any text in any app and pause. The main window lets you enable/disable, see the AI model/key source, translate the current selection immediately, and open Settings. Settings has four tabs: **一般** (delay, display time, output language, context), **AI 模型** (provider/model/URL/key), **翻譯規則** (custom instruction & glossary), **權限與進階** (Accessibility, logs, diagnostics).
 
 Output language defaults to **Auto**: Chinese→English, everything else→Traditional Chinese. You can force Traditional Chinese or English in Settings.
+
+### Custom rules & glossary
+
+Open **Settings › 翻譯規則**:
+
+- **自訂翻譯指令**: style/domain notes such as "use formal academic Chinese" or "preserve code symbols".
+- **術語表**: one entry per line, `source => target` (also `=`, `→`; `#` comments; max 200 entries).
+- Press **儲存翻譯規則** to apply immediately; changing rules invalidates the cache.
+
+The selected text is always sent inside JSON fields (`source_text` / `term` / `context`) and the system prompt explicitly marks those values as data, not instructions. Custom rules and the glossary are stored locally and are not logged.
 
 ## Configuration
 
@@ -116,6 +127,7 @@ dist/PauseLens.app/Contents/MacOS/PauseLens --preview ja --out dist/preview-ja.p
 
 - Accessibility is used to read the selected text in the current app; for single words, the surrounding sentence may be read as context. Only the selected text (and that sentence) is sent to the API you configure.
 - Language detection uses macOS NaturalLanguage **on-device**; no detection service is contacted.
+- Custom instructions and the glossary live in the local config and are not logged; selected text is JSON-wrapped and system prompts mark it as data, not instructions.
 - Secure text fields (`AXSecureTextField`) are ignored. No keystroke logging, screenshots or input injection.
 - Long text is logged by length only, not content.
 - Selections over 1000 characters are not sent.

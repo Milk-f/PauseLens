@@ -3,7 +3,8 @@ import Foundation
 enum SettingsTab: Int {
     case general = 0
     case ai = 1
-    case permission = 2
+    case rules = 2
+    case permission = 3
 }
 
 protocol AppWindowActions: AnyObject {
