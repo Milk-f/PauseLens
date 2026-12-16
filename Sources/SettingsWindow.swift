@@ -142,6 +142,12 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         tabBar.orientation = .horizontal
         tabBar.alignment = .centerY
         tabBar.spacing = 2
+        // Without an explicit distribution, NSStackView lays tabs out at their
+        // intrinsic title widths ("一般" narrower than "權限與進階"). Fill the
+        // content width equally so all four tabs have identical hit areas and
+        // centered labels.
+        tabBar.distribution = .fillEqually
+        tabBar.widthAnchor.constraint(equalToConstant: 592).isActive = true
         for (tab, title) in [
             (SettingsTab.general, "一般"),
             (SettingsTab.ai, "AI 模型"),
