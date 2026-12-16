@@ -299,6 +299,27 @@ func runSelfTest() -> Int32 {
         ) != nil
     )
 
+    // 外觀切換：自動翻譯卡片的 CALayer 顏色必須跟著作業系統的淺色／深色外觀更新
+    let appearanceWindow = NSWindow(
+        contentRect: NSRect(x: 0, y: 0, width: 460, height: 180),
+        styleMask: [.borderless],
+        backing: .buffered,
+        defer: false
+    )
+    appearanceWindow.isReleasedWhenClosed = false
+    appearanceWindow.appearance = NSAppearance(named: .darkAqua)
+    let appearanceCard = UIComponents.card(NSView(), width: 412)
+    appearanceWindow.contentView?.addSubview(appearanceCard)
+    let darkCardColor = appearanceCard.layer?.backgroundColor
+    appearanceWindow.appearance = NSAppearance(named: .aqua)
+    RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
+    let lightCardColor = appearanceCard.layer?.backgroundColor
+    check("auto translate card adapts to light", lightCardColor != nil && lightCardColor != darkCardColor)
+    appearanceWindow.appearance = NSAppearance(named: .darkAqua)
+    RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
+    check("auto translate card restores dark", appearanceCard.layer?.backgroundColor == darkCardColor)
+    appearanceWindow.orderOut(nil)
+
     print("selftest: \(passed) passed, \(failed) failed")
     return failed == 0 ? 0 : 1
 }

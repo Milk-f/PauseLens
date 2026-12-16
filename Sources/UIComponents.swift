@@ -99,12 +99,9 @@ enum UIComponents {
     }
 
     static func card(_ content: NSView, width: CGFloat) -> NSView {
-        let card = NSView()
-        card.wantsLayer = true
-        card.layer?.backgroundColor = NSColor.controlBackgroundColor.cgColor
+        let card = AppearanceAwareCardView()
         card.layer?.cornerRadius = 12
         card.layer?.borderWidth = 0.5
-        card.layer?.borderColor = NSColor.separatorColor.withAlphaComponent(0.5).cgColor
         card.translatesAutoresizingMaskIntoConstraints = false
         card.widthAnchor.constraint(equalToConstant: width).isActive = true
         content.translatesAutoresizingMaskIntoConstraints = false
@@ -116,5 +113,43 @@ enum UIComponents {
             content.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -12)
         ])
         return card
+    }
+}
+
+/// CALayer 的 CGColor 是解析當下外觀後的靜態快照，不會像 NSColor 一樣跟著
+/// 淺色／深色外觀自動更新。這個卡片必須在 effective appearance 改變時，
+/// 重新把動態 NSColor 解析為 CGColor 並寫回 layer，否則由深色切到淺色後
+/// 背景與邊框會停留在深色數值（淺色背景下變成黑底黑字）。
+final class AppearanceAwareCardView: NSView {
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        wantsLayer = true
+        applyAppearanceColors()
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        wantsLayer = true
+        applyAppearanceColors()
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        applyAppearanceColors()
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        applyAppearanceColors()
+    }
+
+    /// 在卡片自己的 effective appearance 下解析動態顏色，再寫入 layer。
+    /// 必須以 performAsCurrentDrawingAppearance 包住，避免拿到 app 目前的
+    /// 別的 appearance 下的解析結果。
+    func applyAppearanceColors() {
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            layer?.backgroundColor = NSColor.controlBackgroundColor.cgColor
+            layer?.borderColor = NSColor.separatorColor.withAlphaComponent(0.5).cgColor
+        }
     }
 }
