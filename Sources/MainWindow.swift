@@ -1,4 +1,5 @@
 import AppKit
+import QuartzCore
 
 final class MainWindowController: NSWindowController, NSWindowDelegate {
     private let store: SettingsStore
@@ -11,6 +12,14 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     private let keyValue = NSTextField(labelWithString: "")
     private let permissionButton = NSButton(title: "", target: nil, action: nil)
     private var refreshTimer: Timer?
+    private weak var settingsController: SettingsWindowController?
+    private var settingsDockView: NSView?
+    private var isDockExpanded = false
+    private var frameBeforeDock: NSRect?
+    private var dockAnimationGeneration = 0
+
+    private let mainContentSize = NSSize(width: 460, height: 360)
+    private let dockedContentSize = NSSize(width: 1100, height: 560)
 
     init(store: SettingsStore) {
         self.store = store
@@ -52,6 +61,83 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         refreshTimer?.invalidate()
         refreshTimer = nil
+        if isDockExpanded {
+            settingsController?.endDockSession()
+            isDockExpanded = false
+            dockAnimationGeneration += 1
+            if let frameBeforeDock {
+                window?.setFrame(frameBeforeDock, display: false)
+            }
+            frameBeforeDock = nil
+        }
+    }
+
+    /// Embeds the settings content as a clipped second pane in this window.
+    /// The window itself grows to the right; no second NSWindow or title bar
+    /// is shown. `SettingsWindowController` continues to own all field state.
+    func attachDockSettings(_ controller: SettingsWindowController) {
+        guard settingsDockView == nil,
+              let content = window?.contentView,
+              let dockView = controller.makeDockContentView() else { return }
+        settingsController = controller
+        settingsDockView = dockView
+        dockView.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(dockView)
+        NSLayoutConstraint.activate([
+            dockView.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: mainContentSize.width),
+            dockView.topAnchor.constraint(equalTo: content.topAnchor),
+            dockView.widthAnchor.constraint(equalToConstant: dockedContentSize.width - mainContentSize.width),
+            dockView.heightAnchor.constraint(equalToConstant: dockedContentSize.height)
+        ])
+    }
+
+    /// Expands the host window so the clipped settings pane slides into view.
+    /// Calling this while already docked only switches tabs and brings the
+    /// window forward; it never replays the animation or reloads unsaved text.
+    func showSettingsDocked(tab: SettingsTab) {
+        guard let window, let settingsController else { return }
+        let wasExpanded = isDockExpanded
+        if !window.isVisible {
+            show()
+        }
+        settingsController.prepareForDock(tab: tab, resetFields: !wasExpanded)
+        if wasExpanded {
+            window.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            return
+        }
+
+        frameBeforeDock = window.frame
+        isDockExpanded = true
+        dockAnimationGeneration += 1
+        let generation = dockAnimationGeneration
+        let finalFrame = dockTargetFrame(from: window.frame)
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = 0.32
+            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            window.animator().setFrame(finalFrame, display: true)
+        }, completionHandler: { [weak self] in
+            guard let self, self.isDockExpanded, self.dockAnimationGeneration == generation else { return }
+            self.window?.makeKeyAndOrderFront(nil)
+        })
+    }
+
+    /// The current window is centred. A centred 460pt main window plus a
+    /// 640pt dock does not fit on the 1470pt visible screen, so move the host
+    /// left just enough and let its height grow to the settings pane.
+    private func dockTargetFrame(from current: NSRect) -> NSRect {
+        guard let window, let contentView = window.contentView else { return current }
+        let chromeHeight = max(0, current.height - contentView.bounds.height)
+        let width = dockedContentSize.width
+        let height = dockedContentSize.height + chromeHeight
+        let visible = (window.screen ?? NSScreen.main)?.visibleFrame
+            ?? NSRect(x: 0, y: 0, width: 1600, height: 900)
+        let margin: CGFloat = 12
+        let x = max(visible.minX + margin, min(current.minX, visible.maxX - margin - width))
+        var y = current.maxY - height
+        y = min(y, visible.maxY - margin - height)
+        y = max(y, visible.minY + margin)
+        return NSRect(x: x, y: y, width: width, height: height)
     }
 
     func refresh() {
@@ -79,6 +165,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     private func buildUI() {
         guard let window, let content = window.contentView else { return }
         content.wantsLayer = true
+        content.layer?.masksToBounds = true
 
         let icon = AInvertedView()
         icon.translatesAutoresizingMaskIntoConstraints = false
@@ -168,11 +255,21 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             spacing: 13
         )
         root.translatesAutoresizingMaskIntoConstraints = false
-        content.addSubview(root)
+
+        // Keep the main page at its original 460pt geometry while the host
+        // window can grow to the right to expose the settings pane.
+        let mainContainer = NSView()
+        mainContainer.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(mainContainer)
+        mainContainer.addSubview(root)
         NSLayoutConstraint.activate([
-            root.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 24),
-            root.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -24),
-            root.topAnchor.constraint(equalTo: content.topAnchor, constant: 22)
+            mainContainer.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            mainContainer.topAnchor.constraint(equalTo: content.topAnchor),
+            mainContainer.widthAnchor.constraint(equalToConstant: mainContentSize.width),
+            mainContainer.heightAnchor.constraint(equalToConstant: mainContentSize.height),
+            root.leadingAnchor.constraint(equalTo: mainContainer.leadingAnchor, constant: 24),
+            root.trailingAnchor.constraint(equalTo: mainContainer.trailingAnchor, constant: -24),
+            root.topAnchor.constraint(equalTo: mainContainer.topAnchor, constant: 22)
         ])
     }
 

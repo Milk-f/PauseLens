@@ -68,19 +68,13 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         fatalError("init(coder:) has not been implemented")
     }
 
-    func show(tab: SettingsTab) {
-        let wasVisible = window?.isVisible ?? false
-        if !wasVisible {
+    func prepareForDock(tab: SettingsTab, resetFields: Bool) {
+        if resetFields {
             loadAIFields()
             loadRulesFields()
         }
         refresh()
         select(tab: tab)
-        window?.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
-        DispatchQueue.main.async { [weak self] in
-            self?.window?.makeFirstResponder(nil)
-        }
         refreshTimer?.invalidate()
         let timer = Timer(timeInterval: 1.5, repeats: true) { [weak self] _ in
             self?.refresh()
@@ -89,9 +83,25 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         refreshTimer = timer
     }
 
-    func windowWillClose(_ notification: Notification) {
+    func endDockSession() {
         refreshTimer?.invalidate()
         refreshTimer = nil
+    }
+
+    /// Hands the settings page to `MainWindowController`'s host window. The
+    /// old NSWindow stays hidden and is excluded from the Window menu; all
+    /// settings fields, actions and loading/selection state stay in this
+    /// controller.
+    func makeDockContentView() -> NSView? {
+        guard let window, let content = window.contentView else { return nil }
+        window.isExcludedFromWindowsMenu = true
+        window.orderOut(nil)
+        window.contentView = NSView(frame: .zero)
+        return content
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        endDockSession()
     }
 
     func refresh() {

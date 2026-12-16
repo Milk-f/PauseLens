@@ -55,6 +55,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Select
         mainWindow.actions = self
         settingsWindow = SettingsWindowController(store: store)
         settingsWindow.actions = self
+        if let settingsWindow {
+            mainWindow.attachDockSettings(settingsWindow)
+        }
         mainWindow.show()
         Log.shared.write("app launched version=\(appVersion)")
 
@@ -309,7 +312,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Select
     }
 
     func showSettings(tab: SettingsTab) {
-        settingsWindow?.show(tab: tab)
+        mainWindow?.showSettingsDocked(tab: tab)
     }
 
     @objc private func showLast(_ sender: Any?) {
