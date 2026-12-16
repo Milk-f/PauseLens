@@ -22,6 +22,7 @@ A small macOS helper that translates **any text selected in any app**. Select te
 - Completed results are kept even if the selection disappears; reopen via **Show last result**
 - Long passages use a length-based token budget; truncated responses are retried, never cached
 - Minimal main window; advanced options live in a separate Settings window
+- **Aictionary monochrome interface**: near-black canvas, white type, hairline rules and square controls, with a warm-paper light palette
 - **Custom translation rules & glossary** under Settings › 翻譯規則 (style/domain instruction + `source => target` entries)
 - API key stored in macOS Keychain; model / API URL configurable
 - Output language: Auto / Traditional Chinese / English
@@ -37,7 +38,7 @@ A small macOS helper that translates **any text selected in any app**. Select te
 
 ## Install (end users)
 
-1. Download `PauseLens-1.3.1.dmg` (recommended) or `PauseLens-1.3.1-universal.zip` from [Releases](https://github.com/Milk-f/PauseLens/releases/latest).
+1. Download `PauseLens-1.4.0.dmg` (recommended) or `PauseLens-1.4.0-universal.zip` from [Releases](https://github.com/Milk-f/PauseLens/releases/latest).
 2. Open the DMG and drag **PauseLens** into `Applications`.
    - For the zip: unzip and drag `PauseLens.app` into `Applications`.
    - If you previously installed `WordLens.app`, quit and remove it before installing the new app.

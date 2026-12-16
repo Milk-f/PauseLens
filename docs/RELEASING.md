@@ -40,7 +40,7 @@ CI 會執行 `scripts/verify-install-flow.sh`：若重新加入安裝腳本、�
 檢查 DMG：
 
 ```bash
-hdiutil attach -nobrowse -readonly dist/PauseLens-1.3.1.dmg
+hdiutil attach -nobrowse -readonly dist/PauseLens-1.4.0.dmg
 ls -la /Volumes/PauseLens
 hdiutil detach /Volumes/PauseLens
 ```
@@ -48,20 +48,20 @@ hdiutil detach /Volumes/PauseLens
 發佈：
 
 ```bash
-git tag -a v1.3.1 -m "PauseLens 1.3.1"
-git push origin v1.3.1
+git tag -a v1.4.0 -m "PauseLens 1.4.0"
+git push origin v1.4.0
 ```
 
 在 GitHub Release 上傳：
 
-- `PauseLens-1.3.1-universal.zip`
-- `PauseLens-1.3.1.dmg`
-- `PauseLens-1.3.1-source.zip`
+- `PauseLens-1.4.0-universal.zip`
+- `PauseLens-1.4.0.dmg`
+- `PauseLens-1.4.0-source.zip`
 
 source zip 可用下列指令產生（先 commit、再對 tag 產生）：
 
 ```bash
-git archive --format=zip --prefix=PauseLens-1.3.1/ -o dist/PauseLens-1.3.1-source.zip v1.3.1
+git archive --format=zip --prefix=PauseLens-1.4.0/ -o dist/PauseLens-1.4.0-source.zip v1.4.0
 ```
 
 Release notes 請列出 SHA-256、安裝步驟、已知限制（未 notarized）。

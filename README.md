@@ -89,6 +89,7 @@ Bob 與 Easydict 都是成熟、功能更廣的 macOS 工具；PauseLens 專注�
 - 主視窗只留日常操作；進階設定收在獨立「設定」視窗
 - **自訂翻譯規則與術語表**：設定 › 翻譯規則可指定風格／領域指令與 `原文 => 譯文` 對照
 - 主視窗／Dock／選單列三種入口
+- **Aictionary 單色介面**：近黑底、白色主文字、細線與直角元件，淺色外觀使用暖紙色調
 - API Key 存 macOS Keychain；模型／API URL 可直接在設定改
 - 密碼欄位自動忽略；不記錄鍵盤、不截圖
 - 159 項純函式 self-test；無第三方依賴、無遙測
@@ -110,7 +111,7 @@ Bob 與 Easydict 都是成熟、功能更廣的 macOS 工具；PauseLens 專注�
 
 ## 安裝（一般使用者）
 
-1. 到 [Releases](https://github.com/Milk-f/PauseLens/releases/latest) 下載 `PauseLens-1.3.1.dmg`（推薦）或 `PauseLens-1.3.1-universal.zip`。
+1. 到 [Releases](https://github.com/Milk-f/PauseLens/releases/latest) 下載 `PauseLens-1.4.0.dmg`（推薦）或 `PauseLens-1.4.0-universal.zip`。
 2. 打開 DMG，把 **PauseLens** 拖進 `Applications`。若你裝過舊版 `WordLens.app`，請先結束並移除舊版，再安裝新版。
    - 用 zip 的話：解壓後把 `PauseLens.app` 拖進 `Applications`。
 3. 到 `Applications`，**右鍵 PauseLens → 打開**（第一次 Gatekeeper 會攔，按「打開」）。
