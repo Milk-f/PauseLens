@@ -6,7 +6,7 @@ enum UIComponents {
                       weight: NSFont.Weight = .regular,
                       color: NSColor = .labelColor) -> NSTextField {
         let label = NSTextField(labelWithString: text)
-        label.font = .systemFont(ofSize: size, weight: weight)
+        label.font = AictionaryTheme.font(size, weight: weight)
         label.textColor = color
         label.lineBreakMode = .byTruncatingTail
         return label
@@ -18,7 +18,7 @@ enum UIComponents {
                               color: NSColor = .secondaryLabelColor,
                               width: CGFloat) -> NSTextField {
         let label = NSTextField(wrappingLabelWithString: text)
-        label.font = .systemFont(ofSize: size, weight: weight)
+        label.font = AictionaryTheme.font(size, weight: weight)
         label.textColor = color
         label.preferredMaxLayoutWidth = width
         label.widthAnchor.constraint(equalToConstant: width).isActive = true
@@ -49,31 +49,22 @@ enum UIComponents {
     }
 
     static func fieldLabel(_ text: String, width: CGFloat = 64) -> NSTextField {
-        let label = label(text, size: 11.5, color: .secondaryLabelColor)
+        let label = label(text, size: 11.5, color: AictionaryTheme.muted)
         label.alignment = .right
         label.widthAnchor.constraint(equalToConstant: width).isActive = true
         return label
     }
 
     static func textField(_ placeholder: String, width: CGFloat) -> NSTextField {
-        let field = NSTextField()
+        let field = AField(frame: .zero)
         field.placeholderString = placeholder
-        field.font = .systemFont(ofSize: 12)
-        field.controlSize = .small
-        field.isBezeled = true
-        field.bezelStyle = .roundedBezel
+        field.font = AictionaryTheme.font(12.5)
         field.widthAnchor.constraint(equalToConstant: width).isActive = true
         return field
     }
 
     static func button(_ title: String, target: AnyObject?, action: Selector, primary: Bool = false) -> NSButton {
-        let button = NSButton(title: title, target: target, action: action)
-        button.bezelStyle = .rounded
-        button.controlSize = .small
-        if primary, #available(macOS 10.14, *) {
-            button.bezelColor = .controlAccentColor
-        }
-        return button
+        return AButton(title: title, target: target, action: action, kind: primary ? .primary : .secondary)
     }
 
     static func inlineButton(_ title: String, target: AnyObject?, action: Selector) -> NSButton {
@@ -91,8 +82,9 @@ enum UIComponents {
         button.attributedTitle = NSAttributedString(
             string: title,
             attributes: [
-                .font: NSFont.systemFont(ofSize: 11, weight: .medium),
-                .foregroundColor: color
+                .font: AictionaryTheme.font(11.5, weight: .medium),
+                .foregroundColor: color,
+                .underlineStyle: NSUnderlineStyle.single.rawValue
             ]
         )
         return button
@@ -100,8 +92,8 @@ enum UIComponents {
 
     static func card(_ content: NSView, width: CGFloat) -> NSView {
         let card = AppearanceAwareCardView()
-        card.layer?.cornerRadius = 12
-        card.layer?.borderWidth = 0.5
+        card.layer?.cornerRadius = 0
+        card.layer?.borderWidth = 1
         card.translatesAutoresizingMaskIntoConstraints = false
         card.widthAnchor.constraint(equalToConstant: width).isActive = true
         content.translatesAutoresizingMaskIntoConstraints = false
@@ -148,8 +140,9 @@ final class AppearanceAwareCardView: NSView {
     /// 別的 appearance 下的解析結果。
     func applyAppearanceColors() {
         effectiveAppearance.performAsCurrentDrawingAppearance {
-            layer?.backgroundColor = NSColor.controlBackgroundColor.cgColor
-            layer?.borderColor = NSColor.separatorColor.withAlphaComponent(0.5).cgColor
+            layer?.backgroundColor = AictionaryTheme.color(AictionaryTheme.panel, for: effectiveAppearance)
+            layer?.borderColor = AictionaryTheme.color(AictionaryTheme.line, for: effectiveAppearance)
+            layer?.cornerRadius = 0
         }
     }
 }

@@ -1,9 +1,5 @@
 import AppKit
 
-final class FirstMouseButton: NSButton {
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-}
-
 final class ResultPanel: NSPanel {
     var onEscape: (() -> Void)?
 
@@ -20,9 +16,9 @@ final class ResultWindowController: NSWindowController {
     private let directionLabel = NSTextField(labelWithString: "")
     private let sourceLabel = NSTextField(wrappingLabelWithString: "")
     private var textView: NSTextView!
-    private let copyButton = FirstMouseButton(title: "複製全文", target: nil, action: nil)
-    private let pinButton = FirstMouseButton(title: "釘住", target: nil, action: nil)
-    private let closeButton = FirstMouseButton(title: "關閉", target: nil, action: nil)
+    private let copyButton = AButton(title: "複製全文", target: nil, action: nil, kind: .primary)
+    private let pinButton = AButton(title: "釘住", target: nil, action: nil, kind: .secondary)
+    private let closeButton = AButton(title: "關閉", target: nil, action: nil, kind: .secondary)
 
     private(set) var content: CardContent?
     private(set) var isPinned = false
@@ -37,7 +33,10 @@ final class ResultWindowController: NSWindowController {
             defer: false
         )
         super.init(window: panel)
+        AictionaryTheme.styleWindow(panel)
         panel.title = "完整譯文"
+        panel.backgroundColor = AictionaryTheme.background
+        panel.isOpaque = true
         panel.level = .floating
         panel.isReleasedWhenClosed = false
         panel.hidesOnDeactivate = false
@@ -60,10 +59,10 @@ final class ResultWindowController: NSWindowController {
     private func buildUI() {
         guard let contentView = panel.contentView else { return }
 
-        directionLabel.font = .systemFont(ofSize: 15, weight: .semibold)
-        directionLabel.textColor = .labelColor
-        sourceLabel.font = .systemFont(ofSize: 11)
-        sourceLabel.textColor = .secondaryLabelColor
+        directionLabel.font = AictionaryTheme.font(18, weight: .semibold)
+        directionLabel.textColor = AictionaryTheme.foreground
+        sourceLabel.font = AictionaryTheme.mono(10, weight: .medium)
+        sourceLabel.textColor = AictionaryTheme.muted
         sourceLabel.lineBreakMode = .byTruncatingTail
         sourceLabel.maximumNumberOfLines = 2
         sourceLabel.cell?.truncatesLastVisibleLine = true
@@ -77,15 +76,17 @@ final class ResultWindowController: NSWindowController {
         let scroll = NSTextView.scrollableTextView()
         scroll.translatesAutoresizingMaskIntoConstraints = false
         scroll.hasVerticalScroller = true
-        scroll.drawsBackground = false
+        scroll.drawsBackground = true
+        scroll.backgroundColor = AictionaryTheme.background
         scroll.borderType = .noBorder
         if let tv = scroll.documentView as? NSTextView {
             tv.isEditable = false
             tv.isSelectable = true
-            tv.drawsBackground = false
-            tv.font = .systemFont(ofSize: 15)
-            tv.textColor = .labelColor
-            tv.textContainerInset = NSSize(width: 8, height: 8)
+            tv.drawsBackground = true
+            tv.backgroundColor = AictionaryTheme.background
+            tv.font = AictionaryTheme.font(15)
+            tv.textColor = AictionaryTheme.foreground
+            tv.textContainerInset = NSSize(width: 10, height: 10)
             tv.minSize = NSSize(width: 0, height: 0)
             tv.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
             tv.isVerticallyResizable = true
@@ -93,10 +94,6 @@ final class ResultWindowController: NSWindowController {
             textView = tv
         }
 
-        for button in [copyButton, pinButton, closeButton] {
-            button.bezelStyle = .rounded
-            button.controlSize = .regular
-        }
         copyButton.target = self
         copyButton.action = #selector(copyAll)
         pinButton.target = self
@@ -125,7 +122,7 @@ final class ResultWindowController: NSWindowController {
 
             buttons.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -16),
             buttons.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -14),
-            buttons.heightAnchor.constraint(equalToConstant: 28)
+            buttons.heightAnchor.constraint(equalToConstant: 34)
         ])
     }
 

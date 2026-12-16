@@ -5,7 +5,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     weak var actions: AppWindowActions?
 
     private let statusLabel = NSTextField(labelWithString: "")
-    private let toggle = NSSwitch()
+    private let toggle = ASwitch()
     private let scheduleLabel = NSTextField(labelWithString: "")
     private let aiValue = NSTextField(labelWithString: "")
     private let keyValue = NSTextField(labelWithString: "")
@@ -15,7 +15,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     init(store: SettingsStore) {
         self.store = store
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 460, height: 350),
+            contentRect: NSRect(x: 0, y: 0, width: 460, height: 360),
             styleMask: [.titled, .closable, .miniaturizable],
             backing: .buffered,
             defer: false
@@ -24,6 +24,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         window.isReleasedWhenClosed = false
         window.center()
         super.init(window: window)
+        AictionaryTheme.styleWindow(window)
         window.delegate = self
         buildUI()
         refresh()
@@ -58,10 +59,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         toggle.state = settings.enabled ? .on : .off
         scheduleLabel.stringValue = "停手 \(settings.debounceMs / 1000) 秒觸發 · 顯示 \(settings.displayMs / 1000) 秒"
 
-        let statusColor = settings.enabled ? NSColor.systemGreen : NSColor.systemOrange
-        statusLabel.stringValue = settings.enabled ? "  ● 已啟用  " : "  ● 已暫停  "
-        statusLabel.textColor = statusColor
-        statusLabel.layer?.backgroundColor = statusColor.withAlphaComponent(0.12).cgColor
+        statusLabel.stringValue = settings.enabled ? "● 已啟用" : "● 已暫停"
+        statusLabel.textColor = settings.enabled ? AictionaryTheme.foreground : AictionaryTheme.muted
 
         aiValue.stringValue = "\(Providers.displayName(for: settings.baseURL)) · \(settings.model)"
         let keySource = Credentials.source(named: settings.apiKeyName)
@@ -71,8 +70,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         permissionButton.attributedTitle = NSAttributedString(
             string: trusted ? "● 輔助使用已授權" : "● 需要輔助使用權限 ›",
             attributes: [
-                .font: NSFont.systemFont(ofSize: 10.5, weight: .medium),
-                .foregroundColor: trusted ? NSColor.systemGreen : NSColor.systemOrange
+                .font: AictionaryTheme.font(10.5, weight: .medium),
+                .foregroundColor: trusted ? AictionaryTheme.foreground : AictionaryTheme.muted
             ]
         )
     }
@@ -81,18 +80,15 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         guard let window, let content = window.contentView else { return }
         content.wantsLayer = true
 
-        let icon = NSView()
-        icon.wantsLayer = true
-        icon.layer?.backgroundColor = NSColor(calibratedRed: 0.09, green: 0.20, blue: 0.30, alpha: 1).cgColor
-        icon.layer?.cornerRadius = 11
+        let icon = AInvertedView()
         icon.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
             icon.widthAnchor.constraint(equalToConstant: 44),
             icon.heightAnchor.constraint(equalToConstant: 44)
         ])
         let iconLabel = NSTextField(labelWithString: "譯")
-        iconLabel.font = .systemFont(ofSize: 23, weight: .bold)
-        iconLabel.textColor = .white
+        iconLabel.font = AictionaryTheme.font(23, weight: .bold)
+        iconLabel.textColor = AictionaryTheme.background
         iconLabel.alignment = .center
         iconLabel.translatesAutoresizingMaskIntoConstraints = false
         icon.addSubview(iconLabel)
@@ -102,17 +98,15 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         ])
 
         let title = NSTextField(labelWithString: "PauseLens")
-        title.font = .systemFont(ofSize: 21, weight: .bold)
+        title.font = AictionaryTheme.font(24, weight: .bold)
+        title.textColor = AictionaryTheme.foreground
         let subtitle = NSTextField(labelWithString: "選字翻譯 · 任何 App")
-        subtitle.font = .systemFont(ofSize: 11)
-        subtitle.textColor = .secondaryLabelColor
-        let titleStack = UIComponents.column([title, subtitle], spacing: 1)
+        subtitle.font = AictionaryTheme.font(11)
+        subtitle.textColor = AictionaryTheme.muted
+        let titleStack = UIComponents.column([title, subtitle], spacing: 2)
 
-        statusLabel.font = .systemFont(ofSize: 11, weight: .semibold)
-        statusLabel.alignment = .center
-        statusLabel.wantsLayer = true
-        statusLabel.layer?.cornerRadius = 9
-        statusLabel.layer?.masksToBounds = true
+        statusLabel.font = AictionaryTheme.mono(10.5, weight: .medium)
+        statusLabel.alignment = .right
         statusLabel.heightAnchor.constraint(equalToConstant: 20).isActive = true
 
         let header = UIComponents.row([icon, titleStack, UIComponents.spacer(), statusLabel], spacing: 12)
@@ -120,13 +114,16 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
 
         let hero = UIComponents.wrappingLabel(
             "選取任何 App、任何視窗的文字，停手 3 秒（可調 2 秒），左上角立即顯示翻譯。",
-            size: 13,
-            color: .secondaryLabelColor,
+            size: 14.5,
+            color: AictionaryTheme.muted,
             width: 412
         )
 
         let toggleTitle = NSTextField(labelWithString: "自動翻譯")
-        toggleTitle.font = .systemFont(ofSize: 13, weight: .semibold)
+        toggleTitle.font = AictionaryTheme.font(18, weight: .semibold)
+        toggleTitle.textColor = AictionaryTheme.foreground
+        scheduleLabel.font = AictionaryTheme.font(11)
+        scheduleLabel.textColor = AictionaryTheme.muted
         let toggleStack = UIComponents.column([toggleTitle, scheduleLabel], spacing: 3)
         toggle.target = self
         toggle.action = #selector(toggleChanged)
@@ -134,21 +131,22 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         let toggleCard = UIComponents.card(cardContent, width: 412)
 
         let aiLabel = NSTextField(labelWithString: "AI")
-        aiLabel.font = .systemFont(ofSize: 11)
-        aiLabel.textColor = .tertiaryLabelColor
+        aiLabel.font = AictionaryTheme.mono(9.5)
+        aiLabel.textColor = AictionaryTheme.muted
         aiLabel.widthAnchor.constraint(equalToConstant: 24).isActive = true
-        aiValue.font = .systemFont(ofSize: 12.5, weight: .medium)
+        aiValue.font = AictionaryTheme.font(14, weight: .medium)
+        aiValue.textColor = AictionaryTheme.foreground
         aiValue.lineBreakMode = .byTruncatingTail
-        let changeButton = UIComponents.link("變更 ›", color: .controlAccentColor, target: self, action: #selector(openAISettings))
+        let changeButton = UIComponents.link("變更 ›", color: AictionaryTheme.foreground, target: self, action: #selector(openAISettings))
         let aiRow = UIComponents.row([aiLabel, aiValue, UIComponents.spacer(), changeButton], spacing: 8)
         aiRow.widthAnchor.constraint(equalToConstant: 412).isActive = true
 
         let keyLabel = NSTextField(labelWithString: "金鑰")
-        keyLabel.font = .systemFont(ofSize: 11)
-        keyLabel.textColor = .tertiaryLabelColor
+        keyLabel.font = AictionaryTheme.mono(9.5)
+        keyLabel.textColor = AictionaryTheme.muted
         keyLabel.widthAnchor.constraint(equalToConstant: 24).isActive = true
-        keyValue.font = .systemFont(ofSize: 11.5)
-        keyValue.textColor = .secondaryLabelColor
+        keyValue.font = AictionaryTheme.font(13)
+        keyValue.textColor = AictionaryTheme.muted
         keyValue.lineBreakMode = .byTruncatingTail
         let keyRow = UIComponents.row([keyLabel, keyValue, UIComponents.spacer()], spacing: 8)
         keyRow.widthAnchor.constraint(equalToConstant: 412).isActive = true
@@ -161,13 +159,13 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         permissionButton.target = self
         permissionButton.action = #selector(permissionAction)
         permissionButton.isBordered = false
-        let logsButton = UIComponents.link("日誌", target: self, action: #selector(openLogs))
+        let logsButton = UIComponents.link("日誌", color: AictionaryTheme.muted, target: self, action: #selector(openLogs))
         let footer = UIComponents.row([permissionButton, UIComponents.spacer(), logsButton], spacing: 8)
         footer.widthAnchor.constraint(equalToConstant: 412).isActive = true
 
         let root = UIComponents.column(
             [header, hero, toggleCard, aiRow, keyRow, actionsRow, footer],
-            spacing: 14
+            spacing: 13
         )
         root.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(root)

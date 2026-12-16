@@ -29,7 +29,7 @@ struct CardContent {
 final class CardView: NSView {
     static let padding: CGFloat = 18
     static let minWidth: CGFloat = 240
-    static let cornerRadius: CGFloat = 16
+    static let cornerRadius: CGFloat = 0
 
     private let backdrop = NSView()
     private let blur = NSVisualEffectView()
@@ -55,21 +55,19 @@ final class CardView: NSView {
         wantsLayer = true
         layer?.cornerRadius = Self.cornerRadius
         layer?.masksToBounds = true
-        layer?.borderWidth = 0.5
-        layer?.borderColor = NSColor.white.withAlphaComponent(0.12).cgColor
+        layer?.borderWidth = 1
+        layer?.borderColor = AictionaryTheme.dark.line.cgColor
 
         backdrop.wantsLayer = true
-        backdrop.layer?.backgroundColor = NSColor(calibratedWhite: 0.08, alpha: 0.55).cgColor
+        backdrop.layer?.backgroundColor = AictionaryTheme.dark.background.cgColor
 
         blur.material = .hudWindow
         blur.blendingMode = .behindWindow
         blur.state = .active
-        blur.wantsLayer = true
-        blur.layer?.cornerRadius = Self.cornerRadius
-        blur.layer?.masksToBounds = true
+        blur.isHidden = true
 
         tint.wantsLayer = true
-        tint.layer?.backgroundColor = NSColor(calibratedWhite: 0.06, alpha: 0.52).cgColor
+        tint.layer?.backgroundColor = AictionaryTheme.dark.background.cgColor
 
         addSubview(backdrop)
         addSubview(blur)
@@ -86,28 +84,28 @@ final class CardView: NSView {
         footerButton.isHidden = true
         addSubview(footerButton)
 
-        directionLabel.font = .systemFont(ofSize: 10, weight: .semibold)
-        directionLabel.textColor = NSColor.white.withAlphaComponent(0.55)
+        directionLabel.font = AictionaryTheme.mono(9.5, weight: .medium)
+        directionLabel.textColor = AictionaryTheme.dark.muted
         directionLabel.lineBreakMode = .byTruncatingTail
         directionLabel.maximumNumberOfLines = 1
 
-        sourceLabel.font = .systemFont(ofSize: 20, weight: .semibold)
-        sourceLabel.textColor = NSColor.white.withAlphaComponent(0.92)
+        sourceLabel.font = AictionaryTheme.font(20, weight: .semibold)
+        sourceLabel.textColor = AictionaryTheme.dark.foreground
         sourceLabel.lineBreakMode = .byTruncatingTail
         sourceLabel.maximumNumberOfLines = 1
         sourceLabel.cell?.wraps = true
         sourceLabel.cell?.isScrollable = false
         sourceLabel.cell?.truncatesLastVisibleLine = true
 
-        resultLabel.font = .systemFont(ofSize: 23, weight: .medium)
-        resultLabel.textColor = .white
+        resultLabel.font = AictionaryTheme.font(23, weight: .medium)
+        resultLabel.textColor = AictionaryTheme.dark.foreground
         resultLabel.lineBreakMode = .byTruncatingTail
         resultLabel.maximumNumberOfLines = 3
         resultLabel.cell?.wraps = true
         resultLabel.cell?.isScrollable = false
 
-        footerLabel.font = .systemFont(ofSize: 10, weight: .medium)
-        footerLabel.textColor = NSColor.white.withAlphaComponent(0.45)
+        footerLabel.font = AictionaryTheme.mono(9.5, weight: .medium)
+        footerLabel.textColor = AictionaryTheme.dark.dim
         footerLabel.lineBreakMode = .byTruncatingTail
         footerLabel.maximumNumberOfLines = 1
         footerLabel.isHidden = true
@@ -132,23 +130,23 @@ final class CardView: NSView {
 
         let isText = content.kind == .text
         sourceLabel.font = isText
-            ? .systemFont(ofSize: 13, weight: .regular)
-            : .systemFont(ofSize: 20, weight: .semibold)
+            ? AictionaryTheme.font(13, weight: .regular)
+            : AictionaryTheme.font(20, weight: .semibold)
         sourceLabel.textColor = isText
-            ? NSColor.white.withAlphaComponent(0.65)
-            : NSColor.white.withAlphaComponent(0.92)
+            ? AictionaryTheme.dark.muted
+            : AictionaryTheme.dark.foreground
         sourceLabel.maximumNumberOfLines = isText ? 2 : 1
 
         switch content.state {
         case .loading:
-            resultLabel.font = .systemFont(ofSize: isText ? 15 : 18, weight: .regular)
-            resultLabel.textColor = NSColor.white.withAlphaComponent(0.7)
+            resultLabel.font = AictionaryTheme.font(isText ? 15 : 18, weight: .regular)
+            resultLabel.textColor = AictionaryTheme.dark.muted
         case .success:
-            resultLabel.font = .systemFont(ofSize: isText ? 18 : 23, weight: .medium)
-            resultLabel.textColor = .white
+            resultLabel.font = AictionaryTheme.font(isText ? 18 : 23, weight: .medium)
+            resultLabel.textColor = AictionaryTheme.dark.foreground
         case .error:
-            resultLabel.font = .systemFont(ofSize: 15, weight: .medium)
-            resultLabel.textColor = .systemOrange
+            resultLabel.font = AictionaryTheme.font(15, weight: .medium)
+            resultLabel.textColor = AictionaryTheme.dark.foreground
         }
         resultLabel.maximumNumberOfLines = isText ? 6 : 3
         footerLabel.isHidden = content.state != .success
@@ -290,9 +288,9 @@ final class OverlayPanel: NSPanel {
         level = .statusBar
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
         ignoresMouseEvents = true
-        hasShadow = true
-        isOpaque = false
-        backgroundColor = .clear
+        hasShadow = false
+        isOpaque = true
+        backgroundColor = AictionaryTheme.dark.background
         hidesOnDeactivate = false
         isReleasedWhenClosed = false
         becomesKeyOnlyIfNeeded = true
@@ -475,7 +473,7 @@ enum OverlayPreview {
         let host = NSView(frame: NSRect(origin: .zero, size: canvas))
         host.appearance = NSAppearance(named: .darkAqua)
         host.wantsLayer = true
-        host.layer?.backgroundColor = NSColor(calibratedRed: 0.18, green: 0.22, blue: 0.26, alpha: 1).cgColor
+        host.layer?.backgroundColor = AictionaryTheme.dark.background.cgColor
         card.frame = NSRect(x: padding, y: padding, width: size.width, height: size.height)
         host.addSubview(card)
         host.layoutSubtreeIfNeeded()

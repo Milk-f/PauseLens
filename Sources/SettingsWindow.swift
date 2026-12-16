@@ -4,12 +4,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private let store: SettingsStore
     weak var actions: AppWindowActions?
 
-    private let segmented = NSSegmentedControl(
-        labels: ["一般", "AI 模型", "翻譯規則", "權限與進階"],
-        trackingMode: .selectOne,
-        target: nil,
-        action: nil
-    )
+    private let tabBar = NSStackView()
+    private var tabButtons: [AButton] = []
     private let generalPane: NSStackView
     private let aiPane: NSStackView
     private let rulesPane: NSStackView
@@ -28,14 +24,14 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 
     // AI
     private let providerPopup = NSPopUpButton(frame: .zero, pullsDown: false)
-    private let modelField = NSTextField()
-    private let baseURLField = NSTextField()
-    private let apiKeyField = NSSecureTextField()
+    private let modelField = AField(frame: .zero)
+    private let baseURLField = AField(frame: .zero)
+    private let apiKeyField = ASecureField(frame: .zero)
     private let keySourceLabel = NSTextField(wrappingLabelWithString: "")
-    private let saveKeyButton = NSButton(title: "儲存", target: nil, action: nil)
-    private let clearKeyButton = NSButton(title: "清除", target: nil, action: nil)
-    private let saveAIButton = NSButton(title: "儲存 AI 設定", target: nil, action: nil)
-    private let testButton = NSButton(title: "測試連線", target: nil, action: nil)
+    private let saveKeyButton = AButton(title: "儲存", target: nil, action: nil, kind: .secondary)
+    private let clearKeyButton = AButton(title: "清除", target: nil, action: nil, kind: .secondary)
+    private let saveAIButton = AButton(title: "儲存 AI 設定", target: nil, action: nil, kind: .primary)
+    private let testButton = AButton(title: "測試連線", target: nil, action: nil, kind: .secondary)
     private let aiStatusLabel = NSTextField(wrappingLabelWithString: "")
     private var pendingKeyName = "DEEPSEEK_API_KEY"
 
@@ -61,6 +57,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         window.isReleasedWhenClosed = false
         window.center()
         super.init(window: window)
+        AictionaryTheme.styleWindow(window)
         window.delegate = self
         buildUI()
         loadAIFields()
@@ -110,22 +107,20 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 
         let source = Credentials.source(named: settings.apiKeyName)
         keySourceLabel.stringValue = "金鑰來源：\(source.label(for: settings.apiKeyName))"
-        if case .none = source {
-            keySourceLabel.textColor = .systemOrange
-        } else {
-            keySourceLabel.textColor = .secondaryLabelColor
-        }
+        keySourceLabel.textColor = { if case .none = source { return AictionaryTheme.foreground } else { return AictionaryTheme.muted } }()
         clearKeyButton.isEnabled = KeychainKey.load() != nil
 
         let trusted = AXIsProcessTrusted()
         permissionStatus.stringValue = trusted
             ? "輔助使用權限：已授權。可以開始在任何 App 選字翻譯。"
             : "需要「輔助使用」權限。按「要求權限」讓 macOS 登記，再按「開啟系統設定」勾選「PauseLens」。"
-        permissionStatus.textColor = trusted ? .systemGreen : .systemOrange
+        permissionStatus.textColor = trusted ? AictionaryTheme.foreground : AictionaryTheme.muted
     }
 
     private func select(tab: SettingsTab) {
-        segmented.selectedSegment = tab.rawValue
+        for button in tabButtons {
+            button.kind = button.tag == tab.rawValue ? .tabActive : .tab
+        }
         generalPane.isHidden = tab != .general
         aiPane.isHidden = tab != .ai
         rulesPane.isHidden = tab != .rules
@@ -135,16 +130,31 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private func buildUI() {
         guard let window, let content = window.contentView else { return }
 
-        segmented.target = self
-        segmented.action = #selector(tabChanged)
-        segmented.selectedSegment = SettingsTab.ai.rawValue
+        for popup in [delayPopup, displayPopup, targetPopup, providerPopup] {
+            AictionaryTheme.stylePopup(popup)
+        }
 
         buildGeneralPane()
         buildAIPane()
         buildRulesPane()
         buildPermissionPane()
 
-        let root = NSStackView(views: [segmented, generalPane, aiPane, rulesPane, permissionPane])
+        tabBar.orientation = .horizontal
+        tabBar.alignment = .centerY
+        tabBar.spacing = 2
+        for (tab, title) in [
+            (SettingsTab.general, "一般"),
+            (SettingsTab.ai, "AI 模型"),
+            (SettingsTab.rules, "翻譯規則"),
+            (SettingsTab.permission, "權限與進階")
+        ] {
+            let button = AButton(title: title, target: self, action: #selector(tabButtonClicked(_:)), kind: .tab)
+            button.tag = tab.rawValue
+            tabButtons.append(button)
+            tabBar.addArrangedSubview(button)
+        }
+
+        let root = NSStackView(views: [tabBar, generalPane, aiPane, rulesPane, permissionPane])
         root.orientation = .vertical
         root.alignment = .leading
         root.spacing = 16
@@ -160,8 +170,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 
     private func section(_ title: String) -> NSTextField {
         let label = NSTextField(labelWithString: title)
-        label.font = .systemFont(ofSize: 11, weight: .bold)
-        label.textColor = .secondaryLabelColor
+        label.font = AictionaryTheme.font(13, weight: .semibold)
+        label.textColor = AictionaryTheme.foreground
         return label
     }
 
@@ -186,6 +196,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         }
         contextCheckbox.target = self
         contextCheckbox.action = #selector(contextChanged)
+        AictionaryTheme.styleCheckbox(contextCheckbox)
 
         targetPopup.target = self
         targetPopup.action = #selector(targetChanged)
@@ -231,51 +242,37 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         }
         providerPopup.target = self
         providerPopup.action = #selector(providerChanged)
-        providerPopup.controlSize = .small
         providerPopup.widthAnchor.constraint(equalToConstant: 240).isActive = true
 
         for field in [modelField, baseURLField] {
-            field.font = .systemFont(ofSize: 12)
-            field.controlSize = .small
-            field.isBezeled = true
-            field.bezelStyle = .roundedBezel
+            field.font = AictionaryTheme.font(12.5)
             field.widthAnchor.constraint(equalToConstant: 420).isActive = true
         }
         modelField.placeholderString = "例如 deepseek-chat"
         baseURLField.placeholderString = "例如 https://api.deepseek.com"
 
         apiKeyField.placeholderString = "輸入新的 API Key"
-        apiKeyField.font = .systemFont(ofSize: 12)
-        apiKeyField.controlSize = .small
         apiKeyField.widthAnchor.constraint(equalToConstant: 300).isActive = true
 
         saveKeyButton.target = self
         saveKeyButton.action = #selector(saveKey)
-        saveKeyButton.bezelStyle = .rounded
-        saveKeyButton.controlSize = .small
 
         clearKeyButton.target = self
         clearKeyButton.action = #selector(clearKey)
-        clearKeyButton.bezelStyle = .inline
-        clearKeyButton.controlSize = .small
-        clearKeyButton.font = .systemFont(ofSize: 11)
 
         saveAIButton.target = self
         saveAIButton.action = #selector(saveAISettings)
-        saveAIButton.bezelStyle = .rounded
-        saveAIButton.controlSize = .small
 
         testButton.target = self
         testButton.action = #selector(testConnection)
-        testButton.bezelStyle = .rounded
-        testButton.controlSize = .small
 
-        keySourceLabel.font = .systemFont(ofSize: 11)
+        keySourceLabel.font = AictionaryTheme.font(11.5)
+        keySourceLabel.textColor = AictionaryTheme.muted
         keySourceLabel.preferredMaxLayoutWidth = 592
         keySourceLabel.widthAnchor.constraint(equalToConstant: 592).isActive = true
 
-        aiStatusLabel.font = .systemFont(ofSize: 11)
-        aiStatusLabel.textColor = .secondaryLabelColor
+        aiStatusLabel.font = AictionaryTheme.font(11.5)
+        aiStatusLabel.textColor = AictionaryTheme.muted
         aiStatusLabel.preferredMaxLayoutWidth = 592
         aiStatusLabel.widthAnchor.constraint(equalToConstant: 592).isActive = true
 
@@ -302,13 +299,22 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
             scroll.translatesAutoresizingMaskIntoConstraints = false
             scroll.hasVerticalScroller = true
             scroll.borderType = .bezelBorder
+            scroll.drawsBackground = false
+            scroll.wantsLayer = true
+            scroll.layer?.cornerRadius = 0
+            scroll.layer?.borderWidth = 1
+            scroll.layer?.borderColor = AictionaryTheme.color(AictionaryTheme.line2, for: scroll.effectiveAppearance)
             let tv = scroll.documentView as! NSTextView
-            tv.font = .systemFont(ofSize: 12)
+            tv.font = AictionaryTheme.font(12.5)
+            tv.drawsBackground = true
+            tv.backgroundColor = AictionaryTheme.panel
+            tv.textColor = AictionaryTheme.foreground
+            tv.insertionPointColor = AictionaryTheme.foreground
             tv.isEditable = true
             tv.isSelectable = true
             tv.isRichText = false
             tv.allowsUndo = true
-            tv.textContainerInset = NSSize(width: 4, height: 4)
+            tv.textContainerInset = NSSize(width: 8, height: 8)
             tv.isAutomaticQuoteSubstitutionEnabled = false
             tv.isAutomaticDashSubstitutionEnabled = false
             NSLayoutConstraint.activate([
@@ -323,7 +329,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         let (glossaryScroll, glossaryTV) = makeTextView(height: 135)
         glossaryView = glossaryTV
 
-        let saveButton = UIComponents.button("儲存翻譯規則", target: self, action: #selector(saveRules))
+        let saveButton = UIComponents.button("儲存翻譯規則", target: self, action: #selector(saveRules), primary: true)
         let clearButton = UIComponents.link("清除", target: self, action: #selector(clearRules))
 
         rulesStatusLabel.font = .systemFont(ofSize: 11)
@@ -437,11 +443,11 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 
     private func setAIStatus(_ text: String, error: Bool) {
         aiStatusLabel.stringValue = text
-        aiStatusLabel.textColor = error ? .systemOrange : .secondaryLabelColor
+        aiStatusLabel.textColor = error ? AictionaryTheme.foreground : AictionaryTheme.muted
     }
 
-    @objc private func tabChanged() {
-        guard let tab = SettingsTab(rawValue: segmented.selectedSegment) else { return }
+    @objc private func tabButtonClicked(_ sender: AButton) {
+        guard let tab = SettingsTab(rawValue: sender.tag) else { return }
         select(tab: tab)
     }
 
