@@ -266,6 +266,13 @@ func runSelfTest() -> Int32 {
     check("clamp custom instruction", settings.customInstruction.count == 2000)
     check("clamp glossary", settings.glossary.count == 8000)
 
+    var zeroDelay = AppSettings()
+    zeroDelay.debounceMs = 0
+    zeroDelay.clamp()
+    let zeroRoundTrip = (try? JSONEncoder().encode(zeroDelay))
+        .flatMap { try? JSONDecoder().decode(AppSettings.self, from: $0) }
+    check("debounce zero is allowed and persists", zeroDelay.debounceMs == 0 && zeroRoundTrip?.debounceMs == 0)
+
     // 憑證解析
     let yaml = "refs:\n  DEEPSEEK_API_KEY: sk-test123\n  GLM_API_KEY: 'abc'\n"
     check("credential parse", Credentials.parse(text: yaml, named: "DEEPSEEK_API_KEY") == "sk-test123")

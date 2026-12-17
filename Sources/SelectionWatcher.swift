@@ -102,6 +102,13 @@ final class SelectionWatcher {
         guard SelectionFilter.looksLikeCandidate(text) else { return }
 
         let expected = text
+        // 0 ms means no debounce delay. Fire immediately after detection rather
+        // than scheduling a zero-millisecond work item; polling (pollMs) stays
+        // unchanged and only applies before this point.
+        if settings.debounceMs <= 0 {
+            fire(expected: expected, element: element)
+            return
+        }
         let work = DispatchWorkItem { [weak self] in
             self?.fire(expected: expected, element: element)
         }

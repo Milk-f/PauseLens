@@ -228,7 +228,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     func refresh() {
         let settings = store.value
         toggle.state = settings.enabled ? .on : .off
-        scheduleLabel.stringValue = "停手 \(settings.debounceMs / 1000) 秒觸發 · 顯示 \(settings.displayMs / 1000) 秒"
+        let triggerText = settings.debounceMs == 0
+            ? "無延遲觸發"
+            : "停手 \(settings.debounceMs / 1000) 秒觸發"
+        scheduleLabel.stringValue = "\(triggerText) · 顯示 \(settings.displayMs / 1000) 秒"
 
         statusLabel.stringValue = settings.enabled ? "● 已啟用" : "● 已暫停"
         statusLabel.textColor = settings.enabled ? AictionaryTheme.foreground : AictionaryTheme.muted
@@ -285,7 +288,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         header.widthAnchor.constraint(equalToConstant: 412).isActive = true
 
         let hero = UIComponents.wrappingLabel(
-            "選取任何 App、任何視窗的文字，停手 3 秒（可調 2 秒），左上角立即顯示翻譯。",
+            "選取任何 App、任何視窗的文字，停手 3 秒（可調 2 秒／無延遲），左上角立即顯示翻譯。",
             size: 14.5,
             color: AictionaryTheme.muted,
             width: 412

@@ -200,7 +200,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 
         delayPopup.target = self
         delayPopup.action = #selector(delayChanged)
-        for (tag, name) in [(2000, "2 秒"), (3000, "3 秒"), (5000, "5 秒")] {
+        for (tag, name) in [(2000, "2 秒"), (3000, "3 秒"), (5000, "5 秒"), (0, "無延遲")] {
             delayPopup.addItem(withTitle: name)
             delayPopup.lastItem?.tag = tag
         }

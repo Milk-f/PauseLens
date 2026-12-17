@@ -93,7 +93,7 @@ Bob 與 Easydict 都是成熟、功能更廣的 macOS 工具；PauseLens 專注�
 - **Aictionary 單色介面**：近黑底、白色主文字、細線與直角元件，淺色外觀使用暖紙色調
 - API Key 存 macOS Keychain；模型／API URL 可直接在設定改
 - 密碼欄位自動忽略；不記錄鍵盤、不截圖
-- 159 項純函式 self-test；無第三方依賴、無遙測
+- 160 項純函式 self-test；無第三方依賴、無遙測
 
 ## 可靠性
 
@@ -181,7 +181,7 @@ open /Applications/PauseLens.app
 ## 使用
 
 1. 在**任何 App** 選取文字（單詞、句子、段落都可以）。
-2. 停手 3 秒（預設；可在設定調 2／3／5 秒）。
+2. 停手 3 秒（預設；可在設定調 2／3／5 秒或「無延遲」）。
 3. 左上角出現翻譯卡；最多顯示 10 秒（可調）。
 
 主視窗：
@@ -210,7 +210,7 @@ open /Applications/PauseLens.app
 | 欄位 | 預設 | 說明 |
 |---|---|---|
 | `enabled` | `true` | 是否啟用 |
-| `debounceMs` | `3000` | 選取停止後多久觸發（1000–10000） |
+| `debounceMs` | `3000` | 選取停止後多久觸發；`0` 為「無延遲」，其他值範圍 1000–10000 |
 | `displayMs` | `10000` | 浮層顯示時間（3000–60000） |
 | `pollMs` | `400` | 輪詢選取的間隔（200–2000） |
 | `targetLanguage` | `"auto"` | 輸出語言：`auto`（中文→英；其他→繁中）、`zh-Hant`、`en` |
@@ -252,7 +252,7 @@ open /Applications/PauseLens.app
 ## 命令列
 
 ```bash
-# 純函式測試（159 項）
+# 純函式測試（160 項）
 dist/PauseLens.app/Contents/MacOS/PauseLens --selftest
 
 # 直接翻譯（會呼叫 API）

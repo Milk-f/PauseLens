@@ -50,7 +50,11 @@ struct AppSettings: Codable {
     }
 
     mutating func clamp() {
-        debounceMs = min(max(debounceMs, 1000), 10000)
+        // 0 means "no delay" (selected directly in the UI); every other value
+        // keeps the historical 1000–10000 ms range, so existing behavior is preserved.
+        if debounceMs != 0 {
+            debounceMs = min(max(debounceMs, 1000), 10000)
+        }
         displayMs = min(max(displayMs, 3000), 60000)
         pollMs = min(max(pollMs, 200), 2000)
         contextChars = min(max(contextChars, 80), 800)
