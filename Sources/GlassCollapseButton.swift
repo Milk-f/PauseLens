@@ -14,6 +14,11 @@ final class GlassCollapseButton: NSButton {
     private var pressed = false
     private var tracking: NSTrackingArea?
 
+    /// Last applied overlay alpha / title color, kept read-only for appearance
+    /// diagnostics (Light: 0.35–0.50 + dark ink; Dark: 0.10–0.18 + light ink).
+    private(set) var currentOverlayAlpha: CGFloat = 0
+    private(set) var currentTitleColor: NSColor = .labelColor
+
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         setup()
@@ -92,9 +97,15 @@ final class GlassCollapseButton: NSButton {
     override var acceptsFirstResponder: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-    /// The material/label subviews must not intercept the button's tracking.
+    /// `hitTest(_:)` receives a point in the *superview's* coordinate space.
+    /// The previous implementation compared it with local `bounds`, so most of
+    /// the real button area (which sits at y=206…354 inside the rail) was
+    /// rejected and clicks fell through the transparent rail. Convert the
+    /// point into this view's coordinates before testing.
     override func hitTest(_ point: NSPoint) -> NSView? {
-        bounds.contains(point) ? self : nil
+        guard !isHidden else { return nil }
+        let localPoint = superview.map { convert(point, from: $0) } ?? point
+        return bounds.contains(localPoint) ? self : nil
     }
 
     @objc private func fire() {
@@ -147,17 +158,36 @@ final class GlassCollapseButton: NSButton {
         return result
     }
 
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        updateColors()
+    }
+
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
         updateColors()
+        needsDisplay = true
+        glass.needsDisplay = true
+        glaze.needsDisplay = true
     }
 
     private func updateColors() {
         let p = AictionaryTheme.palette(for: effectiveAppearance)
         let isDark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         glass.material = isDark ? .hudWindow : .popover
-        let base: CGFloat = isDark ? 0.10 : 0.40
-        let alpha = min(0.85, base + (hovered ? 0.08 : 0) + (pressed ? 0.08 : 0))
+
+        // Spec: Light white overlay 0.35–0.50, Dark white overlay 0.10–0.18.
+        // Hover/pressed may only move inside those bounds; never overflow.
+        let base: CGFloat = isDark ? 0.14 : 0.42
+        let hoverDelta: CGFloat = isDark ? 0.03 : 0.04
+        let pressDelta: CGFloat = isDark ? 0.04 : 0.06
+        let minAlpha: CGFloat = isDark ? 0.10 : 0.35
+        let maxAlpha: CGFloat = isDark ? 0.18 : 0.50
+        let rawAlpha = base + (hovered ? hoverDelta : 0) + (pressed ? pressDelta : 0)
+        let alpha = min(maxAlpha, max(minAlpha, rawAlpha))
+
+        currentOverlayAlpha = alpha
+        currentTitleColor = p.foreground
         glaze.layer?.backgroundColor = NSColor.white.withAlphaComponent(alpha).cgColor
         glaze.layer?.borderColor = NSColor.white.withAlphaComponent(isDark ? 0.38 : 0.92).cgColor
         glaze.layer?.borderWidth = (window?.firstResponder === self) ? 2 : 1
