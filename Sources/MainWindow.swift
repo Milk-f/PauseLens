@@ -12,6 +12,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     private let keyValue = NSTextField(labelWithString: "")
     private let permissionButton = NSButton(title: "", target: nil, action: nil)
     private var refreshTimer: Timer?
+    private var appearanceWave: AppearanceWaveController?
     private weak var settingsController: SettingsWindowController?
     private var settingsDockView: NSView?
     private var settingsRailView: NSView?
@@ -47,6 +48,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         AictionaryTheme.styleWindow(window)
         window.delegate = self
         buildUI()
+        appearanceWave = AppearanceWaveController(window: window)
         refresh()
     }
 
