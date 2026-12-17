@@ -28,7 +28,7 @@ A small macOS helper that translates **any text selected in any app**. Select te
 - API key stored in macOS Keychain; model / API URL configurable
 - Output language: Auto / Traditional Chinese / English
 - Secure text fields ignored; no keystroke logging, no screenshots
-- 168 pure-function self-tests; no third-party dependencies, no telemetry
+- 169 pure-function self-tests; no third-party dependencies, no telemetry
 - Universal binary (Apple Silicon + Intel); prebuilt DMG drag-to-Applications install
 
 ## Requirements

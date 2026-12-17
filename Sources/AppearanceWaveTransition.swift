@@ -11,6 +11,8 @@ import QuartzCore
 struct AppearanceWaveTiming {
     static let totalSteps = 60
     static let duration: TimeInterval = 1.0
+    /// Let the system's own appearance transition settle before the wave starts.
+    static let startDelay: TimeInterval = 0.3
 
     static func progress(step: Int) -> CGFloat {
         let clamped = min(totalSteps, max(0, step))
@@ -191,6 +193,8 @@ final class AppearanceWaveController {
     private var monitor: Timer?
     private var triggerState: AppearanceWaveTriggerState
     private var captureInProgress = false
+    private var pendingStart: DispatchWorkItem?
+    private var pendingStartToken = 0
 
     init(window: NSWindow) {
         self.window = window
@@ -205,6 +209,7 @@ final class AppearanceWaveController {
 
     deinit {
         monitor?.invalidate()
+        pendingStart?.cancel()
         overlay?.cancel()
         removeOverlayWindow()
     }
@@ -223,12 +228,38 @@ final class AppearanceWaveController {
         case .none:
             break
         case .cancel:
+            cancelPendingStart()
             cancelWave()
         case .start:
             guard window.isVisible, !window.isMiniaturized else { return }
             if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { return }
-            startWave()
+            scheduleWaveStart()
         }
+    }
+
+    /// Wait 0.3 s after the appearance change before starting the wave. This
+    /// lets macOS finish its own window appearance transition first.
+    private func scheduleWaveStart() {
+        cancelPendingStart()
+        pendingStartToken += 1
+        let token = pendingStartToken
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.pendingStartToken == token else { return }
+            self.pendingStart = nil
+            guard let window = self.window,
+                  window.isVisible, !window.isMiniaturized,
+                  Self.isDark(window.effectiveAppearance) else { return }
+            if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { return }
+            self.startWave()
+        }
+        pendingStart = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + AppearanceWaveTiming.startDelay, execute: work)
+    }
+
+    private func cancelPendingStart() {
+        pendingStart?.cancel()
+        pendingStart = nil
+        pendingStartToken += 1
     }
 
     private func startWave() {
@@ -237,6 +268,7 @@ final class AppearanceWaveController {
 
         // Every detected Light → Dark starts a fresh run to completion, never
         // inheriting a partially played overlay from an earlier cycle.
+        cancelPendingStart()
         cancelWave()
 
         captureInProgress = true
