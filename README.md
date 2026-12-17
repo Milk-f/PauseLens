@@ -86,7 +86,8 @@ Bob 與 Easydict 都是成熟、功能更廣的 macOS 工具；PauseLens 專注�
 - `⌃⌥C` 複製純譯文（不含「已截斷」提示）、`⌃⌥P` 釘住／取消、`Esc` 關閉（僅結果視窗有焦點時）
 - 只有 footer 會接收滑鼠，卡片其他區域點擊穿透
 - 中→英只輸出最常用英文 headword，不再回聲中文簡釋
-- 主視窗只留日常操作；進階設定收在獨立「設定」視窗
+- 主視窗只留日常操作；進階設定從主視窗右側展開的「設定」面板操作，可用毛玻璃「收回」按鈕收起
+- 收回設定面板不會清空未儲存的欄位；再次展開可接續編輯
 - **自訂翻譯規則與術語表**：設定 › 翻譯規則可指定風格／領域指令與 `原文 => 譯文` 對照
 - 主視窗／Dock／選單列三種入口
 - **Aictionary 單色介面**：近黑底、白色主文字、細線與直角元件，淺色外觀使用暖紙色調
@@ -111,7 +112,7 @@ Bob 與 Easydict 都是成熟、功能更廣的 macOS 工具；PauseLens 專注�
 
 ## 安裝（一般使用者）
 
-1. 到 [Releases](https://github.com/Milk-f/PauseLens/releases/latest) 下載 `PauseLens-1.4.0.dmg`（推薦）或 `PauseLens-1.4.0-universal.zip`。
+1. 到 [Releases](https://github.com/Milk-f/PauseLens/releases/latest) 下載 `PauseLens-1.4.1.dmg`（推薦）或 `PauseLens-1.4.1-universal.zip`。
 2. 打開 DMG，把 **PauseLens** 拖進 `Applications`。若你裝過舊版 `WordLens.app`，請先結束並移除舊版，再安裝新版。
    - 用 zip 的話：解壓後把 `PauseLens.app` 拖進 `Applications`。
 3. 到 `Applications`，**右鍵 PauseLens → 打開**（第一次 Gatekeeper 會攔，按「打開」）。
@@ -204,7 +205,7 @@ open /Applications/PauseLens.app
 
 ## 設定
 
-`~/Library/Application Support/WordLens/config.json`（沿用舊版資料夾以保留設定；首次啟動自動建立；設定視窗的 AI 設定也會寫回這裡）
+`~/Library/Application Support/WordLens/config.json`（沿用舊版資料夾以保留設定；首次啟動自動建立；設定面板的 AI 設定也會寫回這裡）
 
 | 欄位 | 預設 | 說明 |
 |---|---|---|
