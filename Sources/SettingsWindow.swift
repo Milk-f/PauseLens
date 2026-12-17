@@ -68,8 +68,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         fatalError("init(coder:) has not been implemented")
     }
 
-    func prepareForDock(tab: SettingsTab, resetFields: Bool) {
-        if resetFields {
+    func prepareForDock(tab: SettingsTab, reloadFields: Bool) {
+        if reloadFields {
             loadAIFields()
             loadRulesFields()
         }

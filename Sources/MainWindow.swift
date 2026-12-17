@@ -14,12 +14,23 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     private var refreshTimer: Timer?
     private weak var settingsController: SettingsWindowController?
     private var settingsDockView: NSView?
-    private var isDockExpanded = false
+    private var settingsRailView: NSView?
+    private var dockPhase: DockPhase = .collapsed
+    private var settingsFieldsLoaded = false
     private var frameBeforeDock: NSRect?
     private var dockAnimationGeneration = 0
 
+    private enum DockPhase {
+        case collapsed
+        case expanding
+        case expanded
+        case collapsing
+    }
+
     private let mainContentSize = NSSize(width: 460, height: 360)
-    private let dockedContentSize = NSSize(width: 1100, height: 560)
+    private let settingsContentWidth: CGFloat = 640
+    private let collapseRailWidth: CGFloat = 56
+    private let dockedContentSize = NSSize(width: 1156, height: 560)
 
     init(store: SettingsStore) {
         self.store = store
@@ -61,15 +72,17 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         refreshTimer?.invalidate()
         refreshTimer = nil
-        if isDockExpanded {
-            settingsController?.endDockSession()
-            isDockExpanded = false
-            dockAnimationGeneration += 1
-            if let frameBeforeDock {
-                window?.setFrame(frameBeforeDock, display: false)
-            }
-            frameBeforeDock = nil
+        let wasDocked = dockPhase != .collapsed
+        settingsController?.endDockSession()
+        dockAnimationGeneration += 1
+        if wasDocked, let frameBeforeDock {
+            window?.setFrame(frameBeforeDock, display: false)
         }
+        dockPhase = .collapsed
+        frameBeforeDock = nil
+        settingsFieldsLoaded = false
+        settingsDockView?.isHidden = true
+        settingsRailView?.isHidden = true
     }
 
     /// Embeds the settings content as a clipped second pane in this window.
@@ -86,9 +99,30 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         NSLayoutConstraint.activate([
             dockView.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: mainContentSize.width),
             dockView.topAnchor.constraint(equalTo: content.topAnchor),
-            dockView.widthAnchor.constraint(equalToConstant: dockedContentSize.width - mainContentSize.width),
+            dockView.widthAnchor.constraint(equalToConstant: settingsContentWidth),
             dockView.heightAnchor.constraint(equalToConstant: dockedContentSize.height)
         ])
+
+        // Reserve a narrow right-hand rail for the collapse button so it never
+        // overlaps the settings fields. The whole rail is clipped when closed.
+        let rail = NSView()
+        rail.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(rail)
+        let collapseButton = GlassCollapseButton()
+        collapseButton.translatesAutoresizingMaskIntoConstraints = false
+        collapseButton.onCollapse = { [weak self] in self?.collapseSettings() }
+        rail.addSubview(collapseButton)
+        NSLayoutConstraint.activate([
+            rail.leadingAnchor.constraint(equalTo: dockView.trailingAnchor),
+            rail.topAnchor.constraint(equalTo: content.topAnchor),
+            rail.widthAnchor.constraint(equalToConstant: collapseRailWidth),
+            rail.heightAnchor.constraint(equalToConstant: dockedContentSize.height),
+            collapseButton.centerXAnchor.constraint(equalTo: rail.centerXAnchor),
+            collapseButton.centerYAnchor.constraint(equalTo: rail.centerYAnchor),
+            collapseButton.widthAnchor.constraint(equalToConstant: 48),
+            collapseButton.heightAnchor.constraint(equalToConstant: 148)
+        ])
+        settingsRailView = rail
     }
 
     /// Expands the host window so the clipped settings pane slides into view.
@@ -96,19 +130,23 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     /// window forward; it never replays the animation or reloads unsaved text.
     func showSettingsDocked(tab: SettingsTab) {
         guard let window, let settingsController else { return }
-        let wasExpanded = isDockExpanded
+        guard dockPhase != .collapsing else { return }
         if !window.isVisible {
             show()
         }
-        settingsController.prepareForDock(tab: tab, resetFields: !wasExpanded)
-        if wasExpanded {
+        let needsReload = !settingsFieldsLoaded
+        settingsController.prepareForDock(tab: tab, reloadFields: needsReload)
+        if needsReload { settingsFieldsLoaded = true }
+        if dockPhase == .expanded || dockPhase == .expanding {
             window.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
             return
         }
 
+        settingsDockView?.isHidden = false
+        settingsRailView?.isHidden = false
         frameBeforeDock = window.frame
-        isDockExpanded = true
+        dockPhase = .expanding
         dockAnimationGeneration += 1
         let generation = dockAnimationGeneration
         let finalFrame = dockTargetFrame(from: window.frame)
@@ -117,9 +155,56 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             context.timingFunction = CAMediaTimingFunction(name: .easeOut)
             window.animator().setFrame(finalFrame, display: true)
         }, completionHandler: { [weak self] in
-            guard let self, self.isDockExpanded, self.dockAnimationGeneration == generation else { return }
+            guard let self, self.dockPhase == .expanding, self.dockAnimationGeneration == generation else { return }
+            self.dockPhase = .expanded
             self.window?.makeKeyAndOrderFront(nil)
         })
+    }
+
+    /// Clicking the frosted-glass rail button retracts the settings pane behind
+    /// the main pane. Only visibility changes here: this path deliberately does
+    /// not call loadAIFields or loadRulesFields, so unsaved text survives both
+    /// the collapse and a later re-expand.
+    func collapseSettings(animated: Bool = true) {
+        guard let window, dockPhase == .expanded else { return }
+        dockPhase = .collapsing
+        dockAnimationGeneration += 1
+        let generation = dockAnimationGeneration
+        let target = mainOnlyTargetFrame(from: window.frame)
+
+        let finish: () -> Void = { [weak self] in
+            guard let self, self.dockPhase == .collapsing, self.dockAnimationGeneration == generation else { return }
+            self.settingsDockView?.isHidden = true
+            self.settingsRailView?.isHidden = true
+            self.settingsController?.endDockSession()
+            self.window?.makeFirstResponder(nil)
+            self.dockPhase = .collapsed
+            self.frameBeforeDock = nil
+            self.window?.makeKeyAndOrderFront(nil)
+        }
+
+        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        if !animated || reduceMotion {
+            window.setFrame(target, display: true)
+            finish()
+            return
+        }
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = 0.32
+            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            window.animator().setFrame(target, display: true)
+        }, completionHandler: finish)
+    }
+
+    /// Shrink to the main-only geometry while keeping the current left/top
+    /// edge. Keeping the edge avoids the main window jumping back to the
+    /// centre when the user clicks 收回; the window remains on its screen.
+    private func mainOnlyTargetFrame(from current: NSRect) -> NSRect {
+        guard let window, let contentView = window.contentView else { return current }
+        let chromeHeight = max(0, current.height - contentView.bounds.height)
+        let height = mainContentSize.height + chromeHeight
+        return NSRect(x: current.minX, y: current.maxY - height,
+                      width: mainContentSize.width, height: height)
     }
 
     /// The current window is centred. A centred 460pt main window plus a
