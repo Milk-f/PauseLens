@@ -10,9 +10,12 @@ final class GlassCollapseButton: NSButton {
     private let glaze = NSView()
     private let chevronLabel = NSTextField(labelWithString: "‹")
     private let titleLabel = NSTextField(labelWithString: "收回")
+    private let topHighlightLayer = CALayer()
+    private let bottomShadowLayer = CALayer()
     private var hovered = false
     private var pressed = false
     private var tracking: NSTrackingArea?
+    private var accessibilityObserver: NSObjectProtocol?
 
     /// Last applied overlay alpha / title color, kept read-only for appearance
     /// diagnostics (Light: 0.35–0.50 + dark ink; Dark: 0.10–0.18 + light ink).
@@ -37,10 +40,6 @@ final class GlassCollapseButton: NSButton {
         target = self
         action = #selector(fire)
         wantsLayer = true
-        layer?.shadowColor = NSColor.black.cgColor
-        layer?.shadowOpacity = 0.22
-        layer?.shadowRadius = 12
-        layer?.shadowOffset = CGSize(width: 0, height: -3)
 
         glass.material = .popover
         glass.blendingMode = .withinWindow
@@ -56,6 +55,13 @@ final class GlassCollapseButton: NSButton {
         glaze.layer?.masksToBounds = true
         glaze.translatesAutoresizingMaskIntoConstraints = false
         addSubview(glaze)
+
+        // Inner top highlight and bottom shadow are 1pt layers clipped by the
+        // rounded glaze. They must not intercept mouse events (CALayers don't).
+        topHighlightLayer.cornerRadius = 0
+        bottomShadowLayer.cornerRadius = 0
+        glaze.layer?.addSublayer(topHighlightLayer)
+        glaze.layer?.addSublayer(bottomShadowLayer)
 
         chevronLabel.font = AictionaryTheme.font(18, weight: .semibold)
         chevronLabel.alignment = .center
@@ -91,7 +97,19 @@ final class GlassCollapseButton: NSButton {
         setAccessibilityRole(.button)
         setAccessibilityLabel("收回設定")
         setAccessibilityHelp("收起設定面板")
+        accessibilityObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification,
+            object: nil, queue: .main
+        ) { [weak self] _ in
+            self?.updateColors()
+        }
         updateColors()
+    }
+
+    deinit {
+        if let accessibilityObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(accessibilityObserver)
+        }
     }
 
     override var acceptsFirstResponder: Bool { true }
@@ -124,6 +142,17 @@ final class GlassCollapseButton: NSButton {
         )
         addTrackingArea(area)
         tracking = area
+    }
+
+    override func layout() {
+        super.layout()
+        let bounds = glaze.bounds
+        topHighlightLayer.frame = CGRect(x: 0, y: max(0, bounds.height - 1), width: bounds.width, height: 1)
+        bottomShadowLayer.frame = CGRect(x: 0, y: 0, width: bounds.width, height: 1)
+        layer?.shadowPath = CGPath(
+            roundedRect: bounds,
+            cornerWidth: 24, cornerHeight: 24, transform: nil
+        )
     }
 
     override func mouseEntered(with event: NSEvent) {
@@ -174,7 +203,10 @@ final class GlassCollapseButton: NSButton {
     private func updateColors() {
         let p = AictionaryTheme.palette(for: effectiveAppearance)
         let isDark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        let reduceTransparency = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+        let increaseContrast = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
         glass.material = isDark ? .hudWindow : .popover
+        glass.isHidden = reduceTransparency
 
         // Spec: Light white overlay 0.35–0.50, Dark white overlay 0.10–0.18.
         // Hover/pressed may only move inside those bounds; never overflow.
@@ -186,12 +218,34 @@ final class GlassCollapseButton: NSButton {
         let rawAlpha = base + (hovered ? hoverDelta : 0) + (pressed ? pressDelta : 0)
         let alpha = min(maxAlpha, max(minAlpha, rawAlpha))
 
-        currentOverlayAlpha = alpha
+        currentOverlayAlpha = reduceTransparency ? 1.0 : alpha
         currentTitleColor = p.foreground
-        glaze.layer?.backgroundColor = NSColor.white.withAlphaComponent(alpha).cgColor
-        glaze.layer?.borderColor = NSColor.white.withAlphaComponent(isDark ? 0.38 : 0.92).cgColor
-        glaze.layer?.borderWidth = (window?.firstResponder === self) ? 2 : 1
+        if reduceTransparency {
+            // Accessibility fallback: no translucent material; solid themed
+            // surface with an explicit border.
+            glaze.layer?.backgroundColor = p.panel.cgColor
+            glaze.layer?.borderColor = p.foreground.withAlphaComponent(0.75).cgColor
+            glaze.layer?.borderWidth = increaseContrast ? 1.5 : 1
+        } else {
+            glaze.layer?.backgroundColor = NSColor.white.withAlphaComponent(alpha).cgColor
+            glaze.layer?.borderColor = NSColor.white.withAlphaComponent(
+                increaseContrast ? (isDark ? 0.65 : 0.95) : (isDark ? 0.38 : 0.92)
+            ).cgColor
+            glaze.layer?.borderWidth = (window?.firstResponder === self) ? 2 : (increaseContrast ? 1.5 : 1)
+        }
+
+        // 1pt inner top highlight + bottom shadow.
+        topHighlightLayer.backgroundColor = NSColor.white.withAlphaComponent(isDark ? 0.18 : 0.68).cgColor
+        bottomShadowLayer.backgroundColor = NSColor.black.withAlphaComponent(isDark ? 0.18 : 0.05).cgColor
+
+        // Outer shadow: Light 0.16 / 20 / y+6; Dark 0.30 / 24 / y+8.
+        layer?.shadowColor = NSColor.black.cgColor
+        layer?.shadowOpacity = reduceTransparency ? (isDark ? 0.18 : 0.10) : (isDark ? 0.30 : 0.16)
+        layer?.shadowRadius = isDark ? 24 : 20
+        layer?.shadowOffset = CGSize(width: 0, height: isDark ? -8 : -6)
+
         chevronLabel.textColor = p.foreground
         titleLabel.textColor = p.foreground
+        needsLayout = true
     }
 }
