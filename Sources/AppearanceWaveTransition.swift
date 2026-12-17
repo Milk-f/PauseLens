@@ -11,8 +11,12 @@ import QuartzCore
 struct AppearanceWaveTiming {
     static let totalSteps = 60
     static let duration: TimeInterval = 1.0
-    /// Let the system's own appearance transition settle before the wave starts.
-    static let startDelay: TimeInterval = 0.3
+    /// Total delay from detection until the first wave frame is shown. The
+    /// system's own appearance transition settles during this window.
+    static let startDelay: TimeInterval = 0.46
+    /// Part of `startDelay` is reserved for the two synchronous snapshot
+    /// captures before the overlay becomes visible (measured ≈ 0.115 s).
+    static let snapshotLead: TimeInterval = 0.115
 
     static func progress(step: Int) -> CGFloat {
         let clamped = min(totalSteps, max(0, step))
@@ -237,8 +241,9 @@ final class AppearanceWaveController {
         }
     }
 
-    /// Wait 0.3 s after the appearance change before starting the wave. This
-    /// lets macOS finish its own window appearance transition first.
+    /// Delay the first visible wave frame by `startDelay`. The snapshot
+    /// preparation happens inside that budget, so the user-visible start is
+    /// 0.46 s after detection rather than 0.46 s plus the capture time.
     private func scheduleWaveStart() {
         cancelPendingStart()
         pendingStartToken += 1
@@ -253,7 +258,8 @@ final class AppearanceWaveController {
             self.startWave()
         }
         pendingStart = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + AppearanceWaveTiming.startDelay, execute: work)
+        let waiting = max(0, AppearanceWaveTiming.startDelay - AppearanceWaveTiming.snapshotLead)
+        DispatchQueue.main.asyncAfter(deadline: .now() + waiting, execute: work)
     }
 
     private func cancelPendingStart() {
