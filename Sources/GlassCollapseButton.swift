@@ -1,8 +1,9 @@
 import AppKit
 
 /// A frosted-glass collapse control. The visual is native AppKit material
-/// (blur + translucency), with a thin specular border and a vertical 收回
-/// label; the button remains keyboard and VoiceOver accessible.
+/// (blur + translucency) with a soft elevation shadow and a vertical 收回
+/// label. The outer border and inner edge lines are intentionally omitted;
+/// the button remains keyboard and VoiceOver accessible.
 final class GlassCollapseButton: NSButton {
     var onCollapse: (() -> Void)?
 
@@ -10,8 +11,6 @@ final class GlassCollapseButton: NSButton {
     private let glaze = NSView()
     private let chevronLabel = NSTextField(labelWithString: "‹")
     private let titleLabel = NSTextField(labelWithString: "收回")
-    private let topHighlightLayer = CALayer()
-    private let bottomShadowLayer = CALayer()
     private var hovered = false
     private var pressed = false
     private var tracking: NSTrackingArea?
@@ -53,15 +52,10 @@ final class GlassCollapseButton: NSButton {
         glaze.wantsLayer = true
         glaze.layer?.cornerRadius = 24
         glaze.layer?.masksToBounds = true
+        glaze.layer?.borderWidth = 0
+        glaze.layer?.borderColor = nil
         glaze.translatesAutoresizingMaskIntoConstraints = false
         addSubview(glaze)
-
-        // Inner top highlight and bottom shadow are 1pt layers clipped by the
-        // rounded glaze. They must not intercept mouse events (CALayers don't).
-        topHighlightLayer.cornerRadius = 0
-        bottomShadowLayer.cornerRadius = 0
-        glaze.layer?.addSublayer(topHighlightLayer)
-        glaze.layer?.addSublayer(bottomShadowLayer)
 
         chevronLabel.font = AictionaryTheme.font(18, weight: .semibold)
         chevronLabel.alignment = .center
@@ -146,9 +140,6 @@ final class GlassCollapseButton: NSButton {
 
     override func layout() {
         super.layout()
-        let bounds = glaze.bounds
-        topHighlightLayer.frame = CGRect(x: 0, y: max(0, bounds.height - 1), width: bounds.width, height: 1)
-        bottomShadowLayer.frame = CGRect(x: 0, y: 0, width: bounds.width, height: 1)
         layer?.shadowPath = CGPath(
             roundedRect: bounds,
             cornerWidth: 24, cornerHeight: 24, transform: nil
@@ -205,6 +196,7 @@ final class GlassCollapseButton: NSButton {
         let isDark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         let reduceTransparency = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
         let increaseContrast = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+        let focused = window?.firstResponder === self
         glass.material = isDark ? .hudWindow : .popover
         glass.isHidden = reduceTransparency
 
@@ -216,27 +208,22 @@ final class GlassCollapseButton: NSButton {
         let minAlpha: CGFloat = isDark ? 0.10 : 0.35
         let maxAlpha: CGFloat = isDark ? 0.18 : 0.50
         let rawAlpha = base + (hovered ? hoverDelta : 0) + (pressed ? pressDelta : 0)
-        let alpha = min(maxAlpha, max(minAlpha, rawAlpha))
+        var alpha = min(maxAlpha, max(minAlpha, rawAlpha))
+        if increaseContrast || focused { alpha = maxAlpha }
 
         currentOverlayAlpha = reduceTransparency ? 1.0 : alpha
         currentTitleColor = p.foreground
         if reduceTransparency {
-            // Accessibility fallback: no translucent material; solid themed
-            // surface with an explicit border.
+            // Accessibility fallback: no translucent material; solid surface.
             glaze.layer?.backgroundColor = p.panel.cgColor
-            glaze.layer?.borderColor = p.foreground.withAlphaComponent(0.75).cgColor
-            glaze.layer?.borderWidth = increaseContrast ? 1.5 : 1
         } else {
             glaze.layer?.backgroundColor = NSColor.white.withAlphaComponent(alpha).cgColor
-            glaze.layer?.borderColor = NSColor.white.withAlphaComponent(
-                increaseContrast ? (isDark ? 0.65 : 0.95) : (isDark ? 0.38 : 0.92)
-            ).cgColor
-            glaze.layer?.borderWidth = (window?.firstResponder === self) ? 2 : (increaseContrast ? 1.5 : 1)
         }
 
-        // 1pt inner top highlight + bottom shadow.
-        topHighlightLayer.backgroundColor = NSColor.white.withAlphaComponent(isDark ? 0.18 : 0.68).cgColor
-        bottomShadowLayer.backgroundColor = NSColor.black.withAlphaComponent(isDark ? 0.18 : 0.05).cgColor
+        // The button is deliberately borderless: no outer stroke, no inner
+        // top/bottom edge layers. Keep only the frosted fill and soft shadow.
+        glaze.layer?.borderWidth = 0
+        glaze.layer?.borderColor = nil
 
         // Outer shadow: Light 0.16 / 20 / y+6; Dark 0.30 / 24 / y+8.
         layer?.shadowColor = NSColor.black.cgColor
