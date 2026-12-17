@@ -13,10 +13,10 @@ struct AppearanceWaveTiming {
     static let duration: TimeInterval = 1.0
     /// Total delay from detection until the first wave frame is shown. The
     /// system's own appearance transition settles during this window.
-    static let startDelay: TimeInterval = 0.46
+    static let startDelay: TimeInterval = 0.55
     /// Part of `startDelay` is reserved for the two synchronous snapshot
-    /// captures before the overlay becomes visible (measured ≈ 0.115 s).
-    static let snapshotLead: TimeInterval = 0.115
+    /// captures before the overlay becomes visible (measured ≈ 0.11 s).
+    static let snapshotLead: TimeInterval = 0.105
 
     static func progress(step: Int) -> CGFloat {
         let clamped = min(totalSteps, max(0, step))
@@ -243,7 +243,7 @@ final class AppearanceWaveController {
 
     /// Delay the first visible wave frame by `startDelay`. The snapshot
     /// preparation happens inside that budget, so the user-visible start is
-    /// 0.46 s after detection rather than 0.46 s plus the capture time.
+    /// 0.55 s after detection rather than 0.55 s plus the capture time.
     private func scheduleWaveStart() {
         cancelPendingStart()
         pendingStartToken += 1

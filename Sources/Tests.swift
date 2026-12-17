@@ -332,7 +332,7 @@ func runSelfTest() -> Int32 {
     check("wave timing has every step", waveSteps.count == 61 && waveSteps.first == 0 && waveSteps.last == 1)
     check("wave timing is monotonic", zip(waveSteps, waveSteps.dropFirst()).allSatisfy { $0.0 < $0.1 })
     check("wave timing midpoint", abs(waveSteps[30] - 0.5) < 0.0001)
-    check("wave starts after 0.46s total delay", AppearanceWaveTiming.startDelay == 0.46 && AppearanceWaveTiming.snapshotLead < AppearanceWaveTiming.startDelay)
+    check("wave starts after 0.55s total delay", AppearanceWaveTiming.startDelay == 0.55 && AppearanceWaveTiming.snapshotLead < AppearanceWaveTiming.startDelay)
     var waveTrigger = AppearanceWaveTriggerState(isDark: false)
     check("wave trigger starts on first dark", waveTrigger.update(isDark: true) == .start)
     check("wave trigger ignores duplicate dark polls", waveTrigger.update(isDark: true) == .none)
