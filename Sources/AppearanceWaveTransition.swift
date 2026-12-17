@@ -38,11 +38,13 @@ struct AppearanceWaveTriggerState {
     mutating func synchronize(isDark: Bool) { lastDark = isDark }
 }
 
-/// Light snapshot over the dark host window. A circular hole (with a 2 px soft
-/// leading edge) expands from the upper-right toward the bottom-left; the hole
-/// exposes the real dark UI underneath.
+/// Renders the wave from two stable snapshots: the Light window image outside
+/// the circle and the Dark window image inside it. Because it paints both
+/// sides itself, the system's own cross-fade (which can leave the live window
+/// grey mid-switch) can never contaminate the wave's keyframes.
 final class AppearanceWaveOverlayView: NSView {
     private let lightImage: NSImage
+    private let darkImage: NSImage
     private let origin: NSPoint
     private let ends: () -> Void
     private var timer: Timer?
@@ -55,8 +57,9 @@ final class AppearanceWaveOverlayView: NSView {
     private static let originYFromTop: CGFloat = 0.0612
     private static let feather: CGFloat = 2.0
 
-    init(frame: NSRect, lightImage: NSImage, ends: @escaping () -> Void) {
+    init(frame: NSRect, lightImage: NSImage, darkImage: NSImage, ends: @escaping () -> Void) {
         self.lightImage = lightImage
+        self.darkImage = darkImage
         self.ends = ends
         self.origin = NSPoint(
             x: frame.width * Self.originX,
@@ -135,7 +138,9 @@ final class AppearanceWaveOverlayView: NSView {
     override func draw(_ dirtyRect: NSRect) {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
 
-        // Light snapshot (fallback light paper under transparent snapshot areas).
+        // Both sides are painted from fixed images. No live window pixels are
+        // exposed through the circle, so macOS's native Light↔Dark cross-fade
+        // cannot turn the wave's keyframes into a flat grey flash.
         AictionaryTheme.light.background.setFill()
         bounds.fill()
         lightImage.draw(in: bounds, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: false, hints: nil)
@@ -143,15 +148,19 @@ final class AppearanceWaveOverlayView: NSView {
         let p = progress
         if p <= 0 { return }
 
-        // Circular cut-out. The gradient leaves the centre fully erased and
-        // feathers to transparent over 2 design pixels.
         let finalRadius = maxDistance + Self.feather + 4
         let radius = finalRadius * p
         let inner = max(0, radius - Self.feather)
         let outer = max(inner + 0.01, radius + Self.feather)
 
         ctx.saveGState()
-        ctx.setBlendMode(.destinationOut)
+        ctx.beginTransparencyLayer(auxiliaryInfo: nil)
+        darkImage.draw(in: bounds, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: false, hints: nil)
+
+        // Keep the Dark image inside the circle, fading out over 2 design
+        // pixels at the leading edge. Outside the gradient it is removed, so
+        // the Light image underneath remains fully visible.
+        ctx.setBlendMode(.destinationIn)
         let colors = [
             CGColor(red: 1, green: 1, blue: 1, alpha: 1),
             CGColor(red: 1, green: 1, blue: 1, alpha: 0)
@@ -165,17 +174,20 @@ final class AppearanceWaveOverlayView: NSView {
                 options: [.drawsBeforeStartLocation, .drawsAfterEndLocation]
             )
         }
+        ctx.endTransparencyLayer()
         ctx.restoreGState()
     }
 }
 
 /// Watches the host window for real Light → Dark changes. On every Light to
-/// Dark change it briefly renders a Light snapshot, then expands a circular
-/// hole over it to reveal the dark window. Dark → Light is left instantaneous
-/// and any in-flight wave is cancelled. No app icon work.
+/// Dark change it captures stable Light and Dark snapshots, covers the complete
+/// window with a borderless child window, and expands a circular hole from the
+/// upper-right toward the bottom-left. Dark → Light cancels any in-flight wave.
+/// No app icon work.
 final class AppearanceWaveController {
     private weak var window: NSWindow?
     private var overlay: AppearanceWaveOverlayView?
+    private var overlayWindow: NSWindow?
     private var monitor: Timer?
     private var triggerState: AppearanceWaveTriggerState
     private var captureInProgress = false
@@ -194,6 +206,7 @@ final class AppearanceWaveController {
     deinit {
         monitor?.invalidate()
         overlay?.cancel()
+        removeOverlayWindow()
     }
 
     private static func isDark(_ appearance: NSAppearance) -> Bool {
@@ -220,38 +233,72 @@ final class AppearanceWaveController {
 
     private func startWave() {
         guard let window, let content = window.contentView else { return }
+        let frameView: NSView = content.superview ?? content
 
-        // Every detected Light → Dark starts a fresh run to completion. An old
-        // overlay must never leave its remaining steps or completion state in
-        // the way of the new cycle.
-        overlay?.cancel()
-        overlay = nil
+        // Every detected Light → Dark starts a fresh run to completion, never
+        // inheriting a partially played overlay from an earlier cycle.
+        cancelWave()
 
         captureInProgress = true
         let previousAppearance = window.appearance
+
+        // Render both endpoints with explicit stable appearances. The system
+        // itself may still be cross-fading the live window; these two
+        // cacheDisplay snapshots are what the wave actually paints, so all
+        // keyframes stay clean Light and clean Dark.
+        NSAnimationContext.beginGrouping()
+        NSAnimationContext.current.duration = 0
+        NSAnimationContext.current.allowsImplicitAnimation = false
+
         window.appearance = NSAppearance(named: .aqua)
-        content.layoutSubtreeIfNeeded()
-        content.displayIfNeeded()
-        let image = snapshot(of: content)
-        guard let image else {
-            window.appearance = previousAppearance
-            captureInProgress = false
+        frameView.layoutSubtreeIfNeeded()
+        frameView.displayIfNeeded()
+        let lightImage = snapshot(of: frameView)
+
+        window.appearance = NSAppearance(named: .darkAqua)
+        frameView.layoutSubtreeIfNeeded()
+        frameView.displayIfNeeded()
+        let darkImage = snapshot(of: frameView)
+
+        window.appearance = previousAppearance
+        frameView.layoutSubtreeIfNeeded()
+        NSAnimationContext.endGrouping()
+        captureInProgress = false
+
+        guard let lightImage, let darkImage else {
             triggerState.synchronize(isDark: Self.isDark(window.effectiveAppearance))
             return
         }
 
+        // The overlay is its own borderless window above the main window. A
+        // normal subview would inherit macOS's appearance cross-fade and fade
+        // the snapshot itself; the child window displays fixed images only.
+        let overlayWindow = NSWindow(
+            contentRect: window.frame,
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false
+        )
+        overlayWindow.isReleasedWhenClosed = false
+        overlayWindow.isOpaque = false
+        overlayWindow.backgroundColor = .clear
+        overlayWindow.hasShadow = false
+        overlayWindow.level = window.level
+        overlayWindow.appearance = NSAppearance(named: .darkAqua)
+
         let overlay = AppearanceWaveOverlayView(
-            frame: content.bounds,
-            lightImage: image,
+            frame: NSRect(origin: .zero, size: window.frame.size),
+            lightImage: lightImage,
+            darkImage: darkImage,
             ends: { [weak self] in self?.waveFinished() }
         )
-        content.addSubview(overlay, positioned: .above, relativeTo: nil)
+        overlayWindow.contentView = overlay
+        window.addChildWindow(overlayWindow, ordered: .above)
+        self.overlayWindow = overlayWindow
         self.overlay = overlay
-        window.appearance = previousAppearance
-        captureInProgress = false
 
-        // The capture finished because Dark was detected and forced Aqua has
-        // now been undone. Do not re-trigger on the same Dark state.
+        // Dark is the state that triggered this run; do not let the poll
+        // re-trigger on the same state while the 60 steps draw.
         triggerState.synchronize(isDark: true)
         overlay.start()
     }
@@ -267,10 +314,20 @@ final class AppearanceWaveController {
     private func cancelWave() {
         overlay?.cancel()
         overlay = nil
+        removeOverlayWindow()
+    }
+
+    private func removeOverlayWindow() {
+        if let window, let overlayWindow {
+            window.removeChildWindow(overlayWindow)
+        }
+        overlayWindow?.orderOut(nil)
+        overlayWindow = nil
     }
 
     private func waveFinished() {
         overlay = nil
+        removeOverlayWindow()
         guard let window else { return }
         triggerState.synchronize(isDark: Self.isDark(window.effectiveAppearance))
     }
