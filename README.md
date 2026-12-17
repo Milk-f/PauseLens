@@ -93,7 +93,7 @@ Bob 與 Easydict 都是成熟、功能更廣的 macOS 工具；PauseLens 專注�
 - **Aictionary 單色介面**：近黑底、白色主文字、細線與直角元件，淺色外觀使用暖紙色調
 - API Key 存 macOS Keychain；模型／API URL 可直接在設定改
 - 密碼欄位自動忽略；不記錄鍵盤、不截圖
-- 160 項純函式 self-test；無第三方依賴、無遙測
+- 168 項純函式 self-test；無第三方依賴、無遙測
 
 ## 可靠性
 
@@ -252,7 +252,7 @@ open /Applications/PauseLens.app
 ## 命令列
 
 ```bash
-# 純函式測試（160 項）
+# 純函式測試（168 項）
 dist/PauseLens.app/Contents/MacOS/PauseLens --selftest
 
 # 直接翻譯（會呼叫 API）

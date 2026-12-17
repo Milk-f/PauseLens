@@ -327,6 +327,21 @@ func runSelfTest() -> Int32 {
     check("auto translate card restores dark", appearanceCard.layer?.backgroundColor == darkCardColor)
     appearanceWindow.orderOut(nil)
 
+    // 外觀波狀過渡：每個固定步驟都要遞增，且每次 Light → Dark 都要重新開始。
+    let waveSteps = (0...AppearanceWaveTiming.totalSteps).map { AppearanceWaveTiming.progress(step: $0) }
+    check("wave timing has every step", waveSteps.count == 61 && waveSteps.first == 0 && waveSteps.last == 1)
+    check("wave timing is monotonic", zip(waveSteps, waveSteps.dropFirst()).allSatisfy { $0.0 < $0.1 })
+    check("wave timing midpoint", abs(waveSteps[30] - 0.5) < 0.0001)
+    var waveTrigger = AppearanceWaveTriggerState(isDark: false)
+    check("wave trigger starts on first dark", waveTrigger.update(isDark: true) == .start)
+    check("wave trigger ignores duplicate dark polls", waveTrigger.update(isDark: true) == .none)
+    check("wave trigger cancels on light", waveTrigger.update(isDark: false) == .cancel)
+    check("wave trigger starts on next dark", waveTrigger.update(isDark: true) == .start)
+    check("wave trigger repeats on another cycle", {
+        _ = waveTrigger.update(isDark: false)
+        return waveTrigger.update(isDark: true) == .start
+    }())
+
     print("selftest: \(passed) passed, \(failed) failed")
     return failed == 0 ? 0 : 1
 }
