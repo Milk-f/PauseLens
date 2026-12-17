@@ -25,11 +25,19 @@ struct AppearanceWaveTiming {
     }
 }
 
-/// Pure Light → Dark transition detector used by the controller (and unit
-/// tested). `lastDark` is only advanced by a real appearance change, so every
-/// subsequent Light → Dark cycle produces a fresh `.start`.
+/// Which way the wave reveals the destination surface.
+enum AppearanceWaveDirection: Equatable {
+    case lightToDark
+    case darkToLight
+
+    var targetIsDark: Bool { self == .lightToDark }
+}
+
+/// Pure appearance transition detector used by the controller (and unit
+/// tested). Every real Light → Dark or Dark → Light change returns a fresh
+/// direction, and repeated polls of the same appearance are ignored.
 struct AppearanceWaveTriggerState {
-    enum Action: Equatable { case none, start, cancel }
+    enum Action: Equatable { case none, toDark, toLight }
     private var lastDark: Bool
 
     init(isDark: Bool) { lastDark = isDark }
@@ -38,19 +46,21 @@ struct AppearanceWaveTriggerState {
         if isCapturing { return .none }
         guard isDark != lastDark else { return .none }
         lastDark = isDark
-        return isDark ? .start : .cancel
+        return isDark ? .toDark : .toLight
     }
 
     mutating func synchronize(isDark: Bool) { lastDark = isDark }
 }
 
-/// Renders the wave from two stable snapshots: the Light window image outside
-/// the circle and the Dark window image inside it. Because it paints both
-/// sides itself, the system's own cross-fade (which can leave the live window
-/// grey mid-switch) can never contaminate the wave's keyframes.
+/// Renders the wave from two stable snapshots. The outer (current) surface is
+/// painted full-frame; the destination image is revealed inside the expanding
+/// circle. Because it paints both sides itself, the system's own cross-fade
+/// (which can leave the live window grey mid-switch) can never contaminate the
+/// wave's keyframes.
 final class AppearanceWaveOverlayView: NSView {
-    private let lightImage: NSImage
-    private let darkImage: NSImage
+    private let direction: AppearanceWaveDirection
+    private let fromImage: NSImage
+    private let toImage: NSImage
     private let origin: NSPoint
     private let ends: () -> Void
     private var timer: Timer?
@@ -63,9 +73,11 @@ final class AppearanceWaveOverlayView: NSView {
     private static let originYFromTop: CGFloat = 0.0612
     private static let feather: CGFloat = 2.0
 
-    init(frame: NSRect, lightImage: NSImage, darkImage: NSImage, ends: @escaping () -> Void) {
-        self.lightImage = lightImage
-        self.darkImage = darkImage
+    init(frame: NSRect, lightImage: NSImage, darkImage: NSImage,
+         direction: AppearanceWaveDirection, ends: @escaping () -> Void) {
+        self.direction = direction
+        self.fromImage = direction == .lightToDark ? lightImage : darkImage
+        self.toImage = direction == .lightToDark ? darkImage : lightImage
         self.ends = ends
         self.origin = NSPoint(
             x: frame.width * Self.originX,
@@ -147,9 +159,12 @@ final class AppearanceWaveOverlayView: NSView {
         // Both sides are painted from fixed images. No live window pixels are
         // exposed through the circle, so macOS's native Light↔Dark cross-fade
         // cannot turn the wave's keyframes into a flat grey flash.
-        AictionaryTheme.light.background.setFill()
+        let baseColor = direction == .lightToDark
+            ? AictionaryTheme.light.background
+            : AictionaryTheme.dark.background
+        baseColor.setFill()
         bounds.fill()
-        lightImage.draw(in: bounds, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: false, hints: nil)
+        fromImage.draw(in: bounds, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: false, hints: nil)
 
         let p = progress
         if p <= 0 { return }
@@ -161,11 +176,11 @@ final class AppearanceWaveOverlayView: NSView {
 
         ctx.saveGState()
         ctx.beginTransparencyLayer(auxiliaryInfo: nil)
-        darkImage.draw(in: bounds, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: false, hints: nil)
+        toImage.draw(in: bounds, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: false, hints: nil)
 
-        // Keep the Dark image inside the circle, fading out over 2 design
-        // pixels at the leading edge. Outside the gradient it is removed, so
-        // the Light image underneath remains fully visible.
+        // Keep the destination image inside the circle, fading out over 2
+        // design pixels at the leading edge. Outside the gradient it is
+        // removed, so the starting surface underneath remains fully visible.
         ctx.setBlendMode(.destinationIn)
         let colors = [
             CGColor(red: 1, green: 1, blue: 1, alpha: 1),
@@ -185,11 +200,10 @@ final class AppearanceWaveOverlayView: NSView {
     }
 }
 
-/// Watches the host window for real Light → Dark changes. On every Light to
-/// Dark change it captures stable Light and Dark snapshots, covers the complete
-/// window with a borderless child window, and expands a circular hole from the
-/// upper-right toward the bottom-left. Dark → Light cancels any in-flight wave.
-/// No app icon work.
+/// Watches the host window for real appearance changes. Every Light → Dark or
+/// Dark → Light change captures stable endpoint snapshots, covers the complete
+/// window with a borderless child window, and expands a circular wave from the
+/// upper-right toward the bottom-left. No app icon work.
 final class AppearanceWaveController {
     private weak var window: NSWindow?
     private var overlay: AppearanceWaveOverlayView?
@@ -224,27 +238,34 @@ final class AppearanceWaveController {
 
     /// Polling the effective appearance is independent of the snapshot's
     /// temporary Aqua override and has no probe-suspension blind spot. It also
-    /// means every Light → Dark round trip advances the state again.
+    /// means every change in either direction advances the state again.
     private func pollAppearance() {
         guard let window else { return }
         let dark = Self.isDark(window.effectiveAppearance)
         switch triggerState.update(isDark: dark, isCapturing: captureInProgress) {
         case .none:
             break
-        case .cancel:
-            cancelPendingStart()
-            cancelWave()
-        case .start:
-            guard window.isVisible, !window.isMiniaturized else { return }
-            if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { return }
-            scheduleWaveStart()
+        case .toDark:
+            beginAppearanceChange(.lightToDark)
+        case .toLight:
+            beginAppearanceChange(.darkToLight)
         }
+    }
+
+    private func beginAppearanceChange(_ direction: AppearanceWaveDirection) {
+        guard let window, window.isVisible, !window.isMiniaturized else { return }
+        // A newer appearance change supersedes any previous wave immediately;
+        // do not let its old endpoints continue during the new delay window.
+        cancelPendingStart()
+        cancelWave()
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { return }
+        scheduleWaveStart(direction: direction)
     }
 
     /// Delay the first visible wave frame by `startDelay`. The snapshot
     /// preparation happens inside that budget, so the user-visible start is
     /// 0.55 s after detection rather than 0.55 s plus the capture time.
-    private func scheduleWaveStart() {
+    private func scheduleWaveStart(direction: AppearanceWaveDirection) {
         cancelPendingStart()
         pendingStartToken += 1
         let token = pendingStartToken
@@ -253,9 +274,9 @@ final class AppearanceWaveController {
             self.pendingStart = nil
             guard let window = self.window,
                   window.isVisible, !window.isMiniaturized,
-                  Self.isDark(window.effectiveAppearance) else { return }
+                  Self.isDark(window.effectiveAppearance) == direction.targetIsDark else { return }
             if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { return }
-            self.startWave()
+            self.startWave(direction: direction)
         }
         pendingStart = work
         let waiting = max(0, AppearanceWaveTiming.startDelay - AppearanceWaveTiming.snapshotLead)
@@ -268,7 +289,7 @@ final class AppearanceWaveController {
         pendingStartToken += 1
     }
 
-    private func startWave() {
+    private func startWave(direction: AppearanceWaveDirection) {
         guard let window, let content = window.contentView else { return }
         let frameView: NSView = content.superview ?? content
 
@@ -328,6 +349,7 @@ final class AppearanceWaveController {
             frame: NSRect(origin: .zero, size: window.frame.size),
             lightImage: lightImage,
             darkImage: darkImage,
+            direction: direction,
             ends: { [weak self] in self?.waveFinished() }
         )
         overlayWindow.contentView = overlay
@@ -335,9 +357,9 @@ final class AppearanceWaveController {
         self.overlayWindow = overlayWindow
         self.overlay = overlay
 
-        // Dark is the state that triggered this run; do not let the poll
-        // re-trigger on the same state while the 60 steps draw.
-        triggerState.synchronize(isDark: true)
+        // The target appearance is the state that triggered this run; do not
+        // let the poll re-trigger on the same state while the 60 steps draw.
+        triggerState.synchronize(isDark: direction.targetIsDark)
         overlay.start()
     }
 

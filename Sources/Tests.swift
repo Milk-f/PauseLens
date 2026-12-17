@@ -334,13 +334,13 @@ func runSelfTest() -> Int32 {
     check("wave timing midpoint", abs(waveSteps[30] - 0.5) < 0.0001)
     check("wave starts after 0.55s total delay", AppearanceWaveTiming.startDelay == 0.55 && AppearanceWaveTiming.snapshotLead < AppearanceWaveTiming.startDelay)
     var waveTrigger = AppearanceWaveTriggerState(isDark: false)
-    check("wave trigger starts on first dark", waveTrigger.update(isDark: true) == .start)
+    check("wave trigger starts to dark", waveTrigger.update(isDark: true) == .toDark)
     check("wave trigger ignores duplicate dark polls", waveTrigger.update(isDark: true) == .none)
-    check("wave trigger cancels on light", waveTrigger.update(isDark: false) == .cancel)
-    check("wave trigger starts on next dark", waveTrigger.update(isDark: true) == .start)
+    check("wave trigger starts reverse wave on light", waveTrigger.update(isDark: false) == .toLight)
+    check("wave trigger starts on next dark", waveTrigger.update(isDark: true) == .toDark)
     check("wave trigger repeats on another cycle", {
         _ = waveTrigger.update(isDark: false)
-        return waveTrigger.update(isDark: true) == .start
+        return waveTrigger.update(isDark: true) == .toDark
     }())
 
     print("selftest: \(passed) passed, \(failed) failed")
