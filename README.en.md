@@ -1,6 +1,6 @@
 # PauseLens (單詞鏡)
 
-A small macOS helper that translates **any text selected in any app**. Select text, pause for 3 seconds (configurable to 2 seconds), and an AI translation card appears in the top-left corner of the screen.
+A small macOS helper that translates **any text selected in any app**. Select text, pause for 3 seconds (configurable to 2 seconds or no delay), and an AI translation card appears in the top-left corner of the screen.
 
 ![Demo](docs/demo.gif)
 
@@ -24,6 +24,8 @@ A small macOS helper that translates **any text selected in any app**. Select te
 - Minimal main window; advanced options open in a docked Settings pane on the right, with a frosted-glass 收回 button to collapse it
 - Collapsing Settings preserves unsaved fields and the main window position
 - **Aictionary monochrome interface**: near-black canvas, white type, hairline rules and square controls, with a warm-paper light palette
+- System light/dark appearance changes use a circular wave transition
+- Trigger delay supports 2 / 3 / 5 seconds or **No delay** (fires as soon as text is detected)
 - **Custom translation rules & glossary** under Settings › 翻譯規則 (style/domain instruction + `source => target` entries)
 - API key stored in macOS Keychain; model / API URL configurable
 - Output language: Auto / Traditional Chinese / English
@@ -39,7 +41,7 @@ A small macOS helper that translates **any text selected in any app**. Select te
 
 ## Install (end users)
 
-1. Download `PauseLens-1.4.1.dmg` (recommended) or `PauseLens-1.4.1-universal.zip` from [Releases](https://github.com/Milk-f/PauseLens/releases/latest).
+1. Download `PauseLens-1.5.0.dmg` (recommended) or `PauseLens-1.5.0-universal.zip` from [Releases](https://github.com/Milk-f/PauseLens/releases/latest).
 2. Open the DMG and drag **PauseLens** into `Applications`.
    - For the zip: unzip and drag `PauseLens.app` into `Applications`.
    - If you previously installed `WordLens.app`, quit and remove it before installing the new app.

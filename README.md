@@ -2,13 +2,13 @@
 
 [English](README.en.md) · [下載最新版](https://github.com/Milk-f/PauseLens/releases/latest) · [安全政策](SECURITY.md) · [簽名與權限](docs/CODE_SIGNING.md) · [llms.txt](llms.txt)
 
-> **macOS 選字翻譯工具**：在 macOS 任何 App 選取文字，停手 **3 秒（可調 2 秒）**，螢幕左上角自動顯示 AI 翻譯。**不搶焦點／不切窗**，也不必另外按翻譯快捷鍵。
+> **macOS 選字翻譯工具**：在 macOS 任何 App 選取文字，停手 **3 秒（可調 2 秒／無延遲）**，螢幕左上角自動顯示 AI 翻譯。**不搶焦點／不切窗**，也不必另外按翻譯快捷鍵。
 
 ![選取英文句子後，左上角自動顯示繁體中文譯文](docs/demo.gif)
 
 *10 秒示範（GIF）：選取文字後停手 3 秒，左上角自動出現譯文。*
 
-PauseLens 是一個 macOS 選字／劃詞翻譯工具，支援 DeepSeek、OpenAI、GLM 與自訂 OpenAI 相容端點。在 Safari 讀英文文章、用 Preview 看 PDF，或在備忘錄、郵件裡查單字時，選取文字後停手 3 秒（可調 2 秒），左上角就會自動顯示譯文；不需要切換視窗。
+PauseLens 是一個 macOS 選字／劃詞翻譯工具，支援 DeepSeek、OpenAI、GLM 與自訂 OpenAI 相容端點。在 Safari 讀英文文章、用 Preview 看 PDF，或在備忘錄、郵件裡查單字時，選取文字後停手 3 秒（可調 2 秒／無延遲），左上角就會自動顯示譯文；不需要切換視窗。
 
 > **軟體免費、MIT 開源。** 需要自備 API Key；API 用量費用由服務商收取，不是所有使用成本都免費。
 
@@ -31,7 +31,7 @@ Bob 與 Easydict 都是成熟、功能更廣的 macOS 工具；PauseLens 專注�
 | 項目 | PauseLens | Bob | Easydict |
 | --- | --- | --- | --- |
 | 價格 | 軟體免費（MIT 開源）；需自備 API Key，API 費用另計 | App Store 免費下載；Bob Pro 為一次性內購（官方 FAQ 稱終身買斷；2026-12-14 查得 CN¥58／US$8.99／HK$68）；第三方服務費用另計 | 軟體免費（GPL-3.0 開源）；第三方服務費用另計 |
-| 觸發方式 | 選取文字後停手 3 秒（可調 2 秒），左上角自動顯示；不搶焦點／不切窗 | 選取後按快捷鍵（預設 ⌥D）；另有靜默劃詞替換、截圖翻譯、輸入翻譯 | 滑鼠選字後出現查詢圖示，或按快捷鍵（預設 ⌥D）；也有截圖翻譯、輸入翻譯 |
+| 觸發方式 | 選取文字後停手 3 秒（可調 2 秒／無延遲），左上角自動顯示；不搶焦點／不切窗 | 選取後按快捷鍵（預設 ⌥D）；另有靜默劃詞替換、截圖翻譯、輸入翻譯 | 滑鼠選字後出現查詢圖示，或按快捷鍵（預設 ⌥D）；也有截圖翻譯、輸入翻譯 |
 | 翻譯服務 | DeepSeek、OpenAI、GLM、自訂 OpenAI 相容端點；API Key 存 Keychain | 30+ 翻譯服務、插件系統；官方 FAQ 指出部分服務需自備金鑰 | 20+ 服務（含 OpenAI、Gemini、Claude、DeepSeek、Ollama 與本機 CLI）；部分需金鑰或登入 |
 | 隱私（依官方資料） | 無帳號、無伺服器、無遙測；只將選取文字（單詞模式含所在句子）送到你設定的 API | 官方政策：不收集翻譯文字與辨識圖片；權限取得資料不保存、不分享；可能收集去識別化使用數據與崩潰資料；金鑰只存本機；使用網路服務時，文字／圖片直接送到第三方 | App 內隱私聲明：使用 Sentry／Firebase 收集崩潰記錄與匿名分析資料，不與身分關聯、不分享；可在設定關閉（查核時預設開啟）；本機自動儲存預設關閉 |
 
@@ -49,7 +49,7 @@ Bob 與 Easydict 都是成熟、功能更廣的 macOS 工具；PauseLens 專注�
 
 ### 要按翻譯快捷鍵嗎？
 
-不用另外按翻譯快捷鍵。選取文字後停手 **3 秒（可調 2 秒）**，左上角會自動顯示譯文。
+不用另外按翻譯快捷鍵。選取文字後停手 **3 秒（可調 2 秒／無延遲）**，左上角會自動顯示譯文。
 
 ### 支援哪些 App？
 
@@ -91,6 +91,8 @@ Bob 與 Easydict 都是成熟、功能更廣的 macOS 工具；PauseLens 專注�
 - **自訂翻譯規則與術語表**：設定 › 翻譯規則可指定風格／領域指令與 `原文 => 譯文` 對照
 - 主視窗／Dock／選單列三種入口
 - **Aictionary 單色介面**：近黑底、白色主文字、細線與直角元件，淺色外觀使用暖紙色調
+- 系統深色／淺色外觀切換加入圓形波狀過渡動畫
+- 觸發延遲可選 2／3／5 秒或「無延遲」；無延遲會在偵測到選取文字後立即觸發
 - API Key 存 macOS Keychain；模型／API URL 可直接在設定改
 - 密碼欄位自動忽略；不記錄鍵盤、不截圖
 - 169 項純函式 self-test；無第三方依賴、無遙測
@@ -112,7 +114,7 @@ Bob 與 Easydict 都是成熟、功能更廣的 macOS 工具；PauseLens 專注�
 
 ## 安裝（一般使用者）
 
-1. 到 [Releases](https://github.com/Milk-f/PauseLens/releases/latest) 下載 `PauseLens-1.4.1.dmg`（推薦）或 `PauseLens-1.4.1-universal.zip`。
+1. 到 [Releases](https://github.com/Milk-f/PauseLens/releases/latest) 下載 `PauseLens-1.5.0.dmg`（推薦）或 `PauseLens-1.5.0-universal.zip`。
 2. 打開 DMG，把 **PauseLens** 拖進 `Applications`。若你裝過舊版 `WordLens.app`，請先結束並移除舊版，再安裝新版。
    - 用 zip 的話：解壓後把 `PauseLens.app` 拖進 `Applications`。
 3. 到 `Applications`，**右鍵 PauseLens → 打開**（第一次 Gatekeeper 會攔，按「打開」）。
@@ -344,6 +346,6 @@ PauseLens/
 
 ## English
 
-PauseLens shows an AI translation card in the top-left corner after you select **any text in any macOS app** and pause for 3 seconds (configurable to 2 seconds). It auto-detects Japanese, Korean, Russian, Thai, French, German, Spanish and more. Single Chinese/English words use a dictionary-style result; sentences, paragraphs and other languages are translated as a whole. Prebuilt universal zip/dmg are available on the Releases page; drag the app to Applications and right-click Open once.
+PauseLens shows an AI translation card in the top-left corner after you select **any text in any macOS app** and pause for 3 seconds (configurable to 2 seconds or no delay). It auto-detects Japanese, Korean, Russian, Thai, French, German, Spanish and more. Single Chinese/English words use a dictionary-style result; sentences, paragraphs and other languages are translated as a whole. Prebuilt universal zip/dmg are available on the Releases page; drag the app to Applications and right-click Open once.
 
 See [README.en.md](README.en.md) for the English quick start.
